@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.9.0.0")]
+[assembly: AssemblyVersion("1.10.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -389,8 +389,13 @@ namespace WandKiosk {
       };
       var close = btn("‹  Zurück", DockStyle.Left, Color.FromArgb(255, 194, 71), Color.FromArgb(28, 22, 4));
       var sound = btn("Ton aus", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
-      close.Click += (s, e) => CloseArticle();
+      // Anmeldefenster (z. B. "Mit Google anmelden"): liegt über der Seite, "Zurück" schließt zuerst nur dieses
+      WebView2 popup = null;
+      Action closePopup = () => { if (popup == null) return; var p = popup; popup = null; box.Controls.Remove(p); p.Dispose(); };
+      close.Click += (s, e) => { if (popup != null) closePopup(); else CloseArticle(); };
       bar.Controls.Add(info); bar.Controls.Add(close); bar.Controls.Add(sound);
+      Button again = null;
+      if (talk) { again = btn("Neu laden", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248)); bar.Controls.Add(again); }
       var w = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
       box.Controls.Add(w); box.Controls.Add(bar); Controls.Add(box); box.BringToFront();
       if (black.Visible) black.BringToFront();
@@ -407,10 +412,35 @@ namespace WandKiosk {
         // Mikrofon nur für Claude, und nur solange dieses Fenster offen ist
         c.PermissionRequested += (s, e) => e.State = talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == Claude ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         c.DownloadStarting += (s, e) => e.Cancel = true;
-        c.NewWindowRequested += (s, e) => { e.Handled = true; if (e.IsUserInitiated && IsWeb(e.Uri)) c.Navigate(e.Uri); };
+        // Ein Anmeldefenster braucht die Verbindung zur Seite, die es geöffnet hat. Im selben Fenster bliebe es weiß.
+        c.NewWindowRequested += async (s, e) => {
+          e.Handled = true;
+          if (!e.IsUserInitiated) return;
+          if (!talk) { if (IsWeb(e.Uri)) c.Navigate(e.Uri); return; }
+          var wait = e.GetDeferral();
+          try {
+            closePopup();
+            var p = popup = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
+            box.Controls.Add(p); p.BringToFront();
+            await p.EnsureCoreWebView2Async(env);
+            if (popup != p || reader != box) return;
+            var pc = p.CoreWebView2; var po = pc.Settings;
+            po.AreDefaultContextMenusEnabled = false; po.AreDevToolsEnabled = false; po.AreHostObjectsAllowed = false;
+            po.IsPasswordAutosaveEnabled = false; po.IsGeneralAutofillEnabled = false;
+            p.ZoomFactor = 1.1;
+            pc.PermissionRequested += (s2, e2) => e2.State = CoreWebView2PermissionState.Deny;
+            pc.DownloadStarting += (s2, e2) => e2.Cancel = true;
+            pc.NavigationStarting += (s2, e2) => { if (Origin(e2.Uri) == Origin(cfg.Url) || !(IsWeb(e2.Uri) || e2.Uri.StartsWith("about:"))) e2.Cancel = true; else { lastActive = readAt = DateTime.Now; Config.Log("Claude, Anmeldefenster: " + Origin(e2.Uri)); } };
+            pc.WindowCloseRequested += (s2, e2) => UI(closePopup);
+            e.NewWindow = pc;
+          } catch (Exception x) { Config.Log("Anmeldefenster: " + x.Message); closePopup(); }
+          finally { wait.Complete(); }
+        };
+        if (again != null) again.Click += (s, e) => { closePopup(); c.Navigate(Claude + "/new"); };
         // Nur Webseiten, und nie zurück in Home Assistant
         c.NavigationStarting += (s, e) => { if (!IsWeb(e.Uri) || Origin(e.Uri) == Origin(cfg.Url)) e.Cancel = true; };
-        c.NavigationCompleted += (s, e) => { if (e.IsSuccess) info.Text = source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? "Claude ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
+        c.NavigationCompleted += (s, e) => { if (talk) Config.Log("Claude: " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
+          if (e.IsSuccess) info.Text = talk && Origin(c.Source) != Claude ? Origin(c.Source) : source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? "Claude ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
         c.ProcessFailed += (s, e) => UI(CloseArticle);
         // Einzige Nachricht aus dem Artikel: Es liest noch jemand
         c.WebMessageReceived += (s, e) => { lastActive = readAt = DateTime.Now; };

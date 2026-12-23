@@ -1,9 +1,9 @@
 {
- "version": "1.9",
- "file": "WandKiosk-1.9.exe",
- "sha256": "7b4b589ee43bdd52e10dd8d5dd288d117e22a2aaad61316f042d75b9ef43a036",
+ "version": "1.10",
+ "file": "WandKiosk-1.10.exe",
+ "sha256": "e7fde84857f52c5d9441044cbb582517ec24c99cfa0b47fabcb14657a6ee5675",
  "notes": [
-  "Neu in der Leiste: mit Claude sprechen",
-  "„Hier bleiben“ zeigt, wie viele Minuten die Seite noch stehen bleibt"
+  "Claude: Anmeldefenster öffnet sich jetzt richtig, statt weiß zu bleiben",
+  "Neuer Knopf „Neu laden“ im Claude-Fenster"
  ]
 }
