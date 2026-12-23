@@ -1,10 +1,10 @@
 {
- "version": "1.17",
- "file": "WandKiosk-1.17.exe",
- "sha256": "8a896476632b89f48f1860e9e8535763b67e29a7e8fcbdf51fa7c1756fcd2a94",
+ "version": "1.18",
+ "file": "WandKiosk-1.18.exe",
+ "sha256": "0d4eae4a5bff177e80898ff16c0797a5dc1328b72c59dfdcf3d2d489b9a4080f",
  "notes": [
-  "Claude: Der Start-Knopf wird nicht mehr für den Stopp-Knopf gehalten"
- ],
+    "Claude: Neu laden ist jetzt ein Symbol"
+  ],
  "ui": {
   "version": "1.11.1",
   "file": "ui-1.11.1.json",

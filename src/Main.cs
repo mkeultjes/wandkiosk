@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.17.0.0")]
+[assembly: AssemblyVersion("1.18.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -399,7 +399,11 @@ namespace WandKiosk {
       close.Click += (s, e) => { if (popup != null) closePopup(); else CloseArticle(); };
       bar.Controls.Add(info); bar.Controls.Add(close); bar.Controls.Add(sound);
       Button again = null;
-      if (talk) { again = btn("Neu laden", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248)); bar.Controls.Add(again); }
+      if (talk) {
+        // E72C = Neu laden
+        again = btn("\uE72C", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
+        again.Width = 96; again.Font = new Font("Segoe MDL2 Assets", 20f); again.AccessibleName = "Neu laden"; bar.Controls.Add(again);
+      }
       var w = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
       box.Controls.Add(w); box.Controls.Add(bar); Controls.Add(box); box.BringToFront();
       if (black.Visible) black.BringToFront();
