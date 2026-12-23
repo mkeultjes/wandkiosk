@@ -169,7 +169,7 @@
     const ids = []; for (const p of (d.config || {}).pages || []) if (((d.display || {}).playlist || []).some((x) => x.page === p.id)) for (const w of p.widgets || []) if (w.type === "todo" && w.options && w.options.entity && !((d.guest || d.kids) && p.private)) ids.push(w.options.entity);
     return [...new Set(ids)];
   };
-  const nameOf = (id) => { const s = d.hass && d.hass.states[id]; return ((s && s.attributes.friendly_name) || id.split(".")[1]).trim().replace(/\bfrueh\b/, "früh"); };
+  const nameOf = (id) => { const s = d.hass && d.hass.states[id]; return ((s && s.attributes.friendly_name) || id.split(".")[1]).replace(/^\S+@\S+\s+/, "").trim().replace(/\bfrueh\b/, "früh"); };
   let st = null; // offene Liste: {id, items, wait, editing, unsub}
   function close() {
     if (!sheet) return;
