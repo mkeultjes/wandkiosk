@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.16.0.0")]
+[assembly: AssemblyVersion("1.17.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {

@@ -1,10 +1,9 @@
 {
- "version": "1.16",
- "file": "WandKiosk-1.16.exe",
- "sha256": "7218487687f690e56be1007e7594fe4983cb22f5f5f1dffcb0288c35eb72329d",
+ "version": "1.17",
+ "file": "WandKiosk-1.17.exe",
+ "sha256": "8a896476632b89f48f1860e9e8535763b67e29a7e8fcbdf51fa7c1756fcd2a94",
  "notes": [
-  "Claude: Ein Gespräch ohne Mikrofon wird beendet und neu gestartet",
-  "Das Protokoll zeigt, woran der Start hängt"
+  "Claude: Der Start-Knopf wird nicht mehr für den Stopp-Knopf gehalten"
  ],
  "ui": {
   "version": "1.11.1",

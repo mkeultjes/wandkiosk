@@ -38,12 +38,14 @@
       const inside = buttons().filter((b) => box.contains(b));
       if (inside.length >= 2) {
         const last = inside.sort((a, b) => b.getBoundingClientRect().right - a.getBoundingClientRect().right)[0];
-        return DICT.test(label(last)) || /send|senden/i.test(label(last)) ? null : last;
+        return DICT.test(label(last)) || /send|senden|abbrechen|cancel/i.test(label(last) + " " + last.textContent) || isStop(last) ? null : last;
       }
     }
     return null;
   }
-  const stopButton = () => buttons().find((b) => /^\s*(stopp|stop)\s*$/i.test(b.textContent) || /(sprach|voice|anruf).*(beenden|stopp|stop|end\b)|(beenden|end|stop).*(sprach|voice|anruf)/i.test(label(b)));
+  // Nur ganze Wörter: in „Sprachmodus verwenden“ steckt „end“, das ist aber der Start-Knopf
+  const isStop = (b) => { const l = label(b); return /^\s*(stopp|stop)\s*$/i.test(b.textContent) || (/sprach|voice|anruf/i.test(l) && /(^|[^a-zäöü])(beenden|stopp|stop|end)($|[^a-zäöü])/i.test(l) && !/vorlesen|read aloud/i.test(l)); };
+  const stopButton = () => buttons().find(isStop);
   // Die Antwort auf claude.ai mischt Text, Arbeitsschritte, Timer und versteckte Vorlesetexte.
   // Hier wird getrennt: "blocks" ist der Text nach dem letzten Schritt, "fresh" heißt, danach kam kein Schritt mehr.
   const TEXT = "p,li,h1,h2,h3,h4,h5,h6,pre,blockquote,tr", STEP = 'button,[role="button"],[aria-expanded],summary';
