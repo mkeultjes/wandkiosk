@@ -82,7 +82,7 @@
     if (news()) g.insertBefore(el("span", "", "Update"), g.firstChild);
     g.addEventListener("click", menu);
     const side = el("div", "wk-side"); const c = el("button", "wk-claude"); c.innerHTML = MIC; c.appendChild(el("span", "", "Claude")); c.addEventListener("click", () => send("claude"));
-    side.append(k, c, g); dock.appendChild(side); // „Hier bleiben“ ändert beim Antippen die Breite, deshalb links von Claude: so bleibt Claude an seinem Platz
+    side.append(k, ...("__DEV__" === "false" ? [] : [c]), g); // Claude nur mit Entwickleroptionen dock.appendChild(side); // „Hier bleiben“ ändert beim Antippen die Breite, deshalb links von Claude: so bleibt Claude an seinem Platz
   }
 
   // ── Fenster „WandKiosk“ ── Updates und die paar Dinge, für die man sonst die Einstellungen bräuchte

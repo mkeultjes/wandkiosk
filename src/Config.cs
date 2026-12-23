@@ -12,6 +12,7 @@ namespace WandKiosk {
     public int Brightness = 180;      // 0–255 wie bei Fully
     public bool Autostart = true;
     public bool Motion = false;       // Kamera weckt den Bildschirm
+    public bool Developer = false;    // Entwickleroptionen: zeigt den Claude-Knopf in der Leiste
     public bool AutoUpdate = true;    // sobald das Gerät 1 Minute nicht benutzt wird, spätestens nachts
     public int OffMinutes = 5;        // ohne Bewegung aus; 0 = nie
 

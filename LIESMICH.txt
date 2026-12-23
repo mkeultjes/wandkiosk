@@ -15,6 +15,7 @@ Host = IP-Adresse des Lenovo, Passwort = aus den Einstellungen, SSL aus.
 BEDIENEN
 Blättern: mit dem Finger nach links oder rechts wischen (Pfeile in Ambiframe
 eingeschaltet lassen).
+Claude (ab 1.23 nur mit dem Haken "Entwickleroptionen" in den Einstellungen):
 Claude (ab 1.9): Knopf in der Leiste öffnet claude.ai. Einmal anmelden, dann im Chat das
 Wellen-Symbol antippen und sprechen. Das Mikrofon ist nur für claude.ai und nur bei
 geöffnetem Fenster frei. Windows: Einstellungen > Datenschutz > Mikrofon > Desktop-Apps erlauben.

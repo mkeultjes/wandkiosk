@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.22.0.0")]
+[assembly: AssemblyVersion("1.23.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -348,7 +348,7 @@ namespace WandKiosk {
       if (scriptId != null) c.RemoveScriptToExecuteOnDocumentCreated(scriptId);
       var js = Resource("bridge.js") + "\n" + Resource("dock.js");
       js = js.Replace("__ORIGIN__", j.Serialize(Origin(cfg.Url))).Replace("__LEVEL__", cfg.Brightness.ToString())
-             .Replace("__ID__", j.Serialize(cfg.DeviceId)).Replace("__NAME__", j.Serialize(cfg.Name));
+             .Replace("__ID__", j.Serialize(cfg.DeviceId)).Replace("__NAME__", j.Serialize(cfg.Name)).Replace("__DEV__", cfg.Developer ? "true" : "false");
       js = js.Replace("__VERSION__", j.Serialize(Short(uiVersion)));
       scriptId = await c.AddScriptToExecuteOnDocumentCreatedAsync(js);
     }

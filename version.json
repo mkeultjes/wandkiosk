@@ -1,9 +1,9 @@
 {
- "version": "1.22",
- "file": "WandKiosk-1.22.exe",
- "sha256": "2b8a9299e9d85d8f730fb8c95ac6c6d8bc5f0439920347b743e4a9f958c6973a",
+ "version": "1.23",
+ "file": "WandKiosk-1.23.exe",
+ "sha256": "9d3a735316c087a29d8aee34ea42cc382298a4630923d2bf5f7b29a635850418",
  "notes": [
-  "Gesichtserkennung läuft jetzt selbst auf dem Gerät"
+  "Claude-Knopf nur noch mit Entwickleroptionen (Einstellungen)"
  ],
  "ui": {
   "version": "1.22.2",
