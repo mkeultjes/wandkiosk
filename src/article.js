@@ -133,7 +133,8 @@
 .filled{justify-content:space-between}
 .filled .orb{width:108px;height:108px}.filled .orb i{zoom:.55}
 .plain,.back{position:fixed;border:0;border-radius:24px;font-size:16px;padding:12px 20px;cursor:pointer;color:#f4f7f8;background:rgba(255,255,255,.1)}
-.plain{right:24px;bottom:22px}
+.plain{right:24px;bottom:22px;width:56px;height:56px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}
+.plain svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 .back{left:50%;bottom:10px;transform:translateX(-50%);z-index:2147483646;background:#0c202b}
 .plain:active,.back:active{background:#ffc247;color:#1c1604}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,194,71,.45)}100%{box-shadow:0 0 0 44px rgba(255,194,71,0)}}
@@ -151,7 +152,13 @@
     const foot = el("div", "foot", "", cover), orb = el("button", "orb", "", foot), say = el("div", "say", "Wird geladen …", foot), tip = el("div", "tip", "", foot);
     for (let n = 0; n < 5; n++) el("i", "", "", orb);
     orb.setAttribute("aria-label", "Sprechen");
-    const plain = el("button", "plain", "Normale Ansicht", cover), back = el("button", "back", "Wandansicht", root);
+    const plain = el("button", "plain", "", cover), back = el("button", "back", "Wandansicht", root);
+    plain.setAttribute("aria-label", "Normale Ansicht");
+    // Sprechblase mit Textzeilen: führt zum normalen Chat
+    const icon = document.createElementNS("http://www.w3.org/2000/svg", "svg"), shape = document.createElementNS("http://www.w3.org/2000/svg", "path");
+    icon.setAttribute("viewBox", "0 0 24 24");
+    shape.setAttribute("d", "M4 5h16v11H10l-5 4v-4H4z M8 9h8 M8 12h5");
+    icon.appendChild(shape); plain.appendChild(icon);
     const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false, raw = "", moved = 0, workAt = 0, lastAsked = "", head = "", shownAt = 0;
     let auto = false, pending = false, deafAt = 0, noted = "", notes = 0, autoAt = 0, byHand = false, retried = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
     // Die Leiste von WandKiosk liegt oben (72 Gerätepixel): um die Hälfte höher sitzt das Symbol in der Bildschirmmitte

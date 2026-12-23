@@ -6,12 +6,12 @@
   "Claude: Zurück ist jetzt ein Symbol"
  ],
  "ui": {
-  "version": "1.20.2",
-  "file": "ui-1.20.2.json",
-  "sha256": "f1c979a85d6f5e1a7397634105f803d2801609d1db4116d16e2923cbf2f5aaea",
+  "version": "1.20.3",
+  "file": "ui-1.20.3.json",
+  "sha256": "01f44269c4033c7e003c6cbcd7e3f4ad95385b328a2d342ea51009f1e59663b2",
   "min": "1.20",
   "notes": [
-   "Claude hört beim Öffnen schneller zu"
+   "Claude: „Normale Ansicht“ ist jetzt ein Symbol"
   ]
  }
 }
