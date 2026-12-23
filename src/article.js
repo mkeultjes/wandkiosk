@@ -102,6 +102,7 @@
 .cover:not(.filled) .foot{position:absolute;left:0;right:0;top:calc(50% - 100px - var(--up,0px))}
 .cover:not(.filled) .talk{justify-content:flex-start}
 .orb{width:200px;height:200px;border-radius:50%;border:0;background:#ffc247;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:transform .12s,width .25s,height .25s;box-shadow:0 0 0 0 rgba(255,194,71,.35)}
+.orb:focus{outline:none}
 .orb:active{transform:scale(.93);background:#ffd582}
 .orb i{width:11px;border-radius:6px;background:#1c1604;height:26px}
 .orb i:nth-child(2),.orb i:nth-child(4){height:54px}
@@ -139,17 +140,19 @@
     orb.setAttribute("aria-label", "Sprechen");
     const plain = el("button", "plain", "Normale Ansicht", cover), back = el("button", "back", "Wandansicht", root);
     const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false, raw = "", moved = 0, workAt = 0, lastAsked = "", head = "", shownAt = 0;
-    let auto = false, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
+    let auto = false, pending = false, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
     // Die Leiste von WandKiosk liegt oben (72 Gerätepixel): um die Hälfte höher sitzt das Symbol in der Bildschirmmitte
     cover.style.setProperty("--up", 36 / (window.devicePixelRatio || 1) + "px");
     // Von selbst gestartet zählt ein Klick aus dem Skript für die Seite nicht als Berührung: Das Mikrofon bliebe taub.
-    // Deshalb löst WandKiosk ihn dann aus und gibt ihn als Berührung aus.
+    // Deshalb setzt sie den Fokus auf das Symbol, und WandKiosk drückt dort „Eingabe“: ein echter Tastendruck,
+    // der denselben Weg geht wie ein Antippen mit dem Finger.
     const speak = (v, hand) => {
       startedAt = Date.now(); byHand = hand; hint = 0;
       if (hand) { v.click(); return; }
-      v.setAttribute("data-wk-voice", ""); window.chrome.webview.postMessage("sprechen");
+      pending = true; orb.focus({ preventScroll: true }); window.chrome.webview.postMessage("sprechen");
     };
     orb.onclick = () => {
+      if (pending) { pending = false; orb.blur(); const b = voiceButton(); if (b) b.click(); return; }
       const s = stopButton();
       if (s) { startedAt = 0; s.click(); return; }
       if (startedAt) return;
@@ -176,7 +179,7 @@
       const show = chat && !dialog() && (known || Date.now() - born < 10000);
       cover.hidden = normal || !show; back.hidden = !(normal && known && chat);
       if (live) { startedAt = 0; if (Date.now() - ping > 30000) { ping = Date.now(); window.chrome.webview.postMessage("lesen"); } }
-      if (startedAt && Date.now() - startedAt > 10000) { startedAt = 0; if (byHand) normal = true; }
+      if (startedAt && Date.now() - startedAt > 10000) { startedAt = 0; pending = false; if (byHand) normal = true; }
       const now = Date.now(), r = reply(), asked = question(), text = r.key;
       if (asked !== lastAsked) {
         lastAsked = asked; scrolled = false; workAt = 0; worked = false;
@@ -186,7 +189,7 @@
       // Beim Öffnen sofort zuhören, einmal je neuem Gespräch. Kurz warten, bis die Seite ihren Knopf wirklich bedient.
       if (!auto && show && !normal && !live && !asked && location.pathname === "/new") {
         const v = voiceButton();
-        if (!v) autoAt = 0; else if (!autoAt) autoAt = now; else if (now - autoAt >= 800) { auto = true; speak(v, false); }
+        if (!v) autoAt = 0; else if (!autoAt) autoAt = now; else if (now - autoAt >= 1500) { auto = true; speak(v, false); }
       }
       if (r.raw !== raw) { raw = r.raw; moved = now; }
       if (text !== last) {
@@ -222,6 +225,12 @@
       tip.textContent = live ? "„Ich bin fertig“ sagen oder tippen beendet" : "";
     }
     tick(); setInterval(tick, 400);
+  }
+  // Fürs Protokoll: ob die Seite beim Start wirklich ein Mikrofon bekommt
+  const md = navigator.mediaDevices;
+  if (md && md.getUserMedia) {
+    const get = md.getUserMedia.bind(md), note = (t) => window.chrome.webview.postMessage("mikro " + t);
+    md.getUserMedia = (c) => get(c).then((s) => { if (c && c.audio) note("offen"); return s; }, (e) => { note(e.name); throw e; });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

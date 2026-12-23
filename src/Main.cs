@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.14.0.0")]
+[assembly: AssemblyVersion("1.15.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -449,9 +449,18 @@ namespace WandKiosk {
         // Nachrichten aus der Seite: Es liest noch jemand, oder Claude soll jetzt zuhören
         c.WebMessageReceived += async (s, e) => {
           lastActive = readAt = DateTime.Now;
-          if (!talk || Origin(c.Source) != Claude || e.TryGetWebMessageAsString() != "sprechen") return;
-          // userGesture: gilt für die Seite wie ein Antippen, sonst startet die Aufnahme nicht
-          try { await c.CallDevToolsProtocolMethodAsync("Runtime.evaluate", "{\"expression\":\"(()=>{const b=document.querySelector('[data-wk-voice]');if(b){b.removeAttribute('data-wk-voice');b.click()}})()\",\"userGesture\":true}"); }
+          if (!talk || Origin(c.Source) != Claude) return;
+          var msg = e.TryGetWebMessageAsString() ?? "";
+          if (msg.StartsWith("mikro ") && msg.Length < 60) Config.Log("Claude, " + msg);
+          if (msg != "sprechen") return;
+          Config.Log("Claude: starte Aufnahme");
+          // Ein echter Tastendruck auf das Symbol (es hat den Fokus): gilt für die Seite wie ein Antippen
+          try {
+            w.Focus();
+            const string key = "\"key\":\"Enter\",\"code\":\"Enter\",\"windowsVirtualKeyCode\":13,\"nativeVirtualKeyCode\":13";
+            await c.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyDown\",\"text\":\"\\r\"," + key + "}");
+            await c.CallDevToolsProtocolMethodAsync("Input.dispatchKeyEvent", "{\"type\":\"keyUp\"," + key + "}");
+          }
           catch (Exception x) { Config.Log("Zuhören: " + x.Message); }
         };
         await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js").Replace("__TALK__", talk ? "true" : "false"));

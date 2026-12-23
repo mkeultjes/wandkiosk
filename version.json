@@ -1,10 +1,10 @@
 {
- "version": "1.14",
- "file": "WandKiosk-1.14.exe",
- "sha256": "44aaa418a7124a96f7578303e5b10e9b9a8914a0c21ff040859a88c5327f3ac8",
+ "version": "1.15",
+ "file": "WandKiosk-1.15.exe",
+ "sha256": "8e7e0f80a839cd4bcda8507fb78faa884d9f11c3824353565cdd68902f723c2b",
  "notes": [
-  "Claude nimmt beim Öffnen wirklich auf, ohne Antippen",
-  "Updates kommen innerhalb weniger Minuten an"
+  "Claude: Die Aufnahme startet mit einem echten Tastendruck, wie beim Antippen",
+  "Im Protokoll steht, ob das Mikrofon offen ist"
  ],
  "ui": {
   "version": "1.11.1",
