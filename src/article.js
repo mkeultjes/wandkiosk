@@ -43,7 +43,41 @@
     return null;
   }
   const stopButton = () => buttons().find((b) => /^\s*(stopp|stop)\s*$/i.test(b.textContent) || /(sprach|voice|anruf).*(beenden|stopp|stop|end\b)|(beenden|end|stop).*(sprach|voice|anruf)/i.test(label(b)));
-  const reply = () => { const l = $$('.font-claude-response, .font-claude-message, [data-testid="assistant-message"]').filter(seen).filter((e, _, a) => !a.some((o) => o !== e && o.contains(e))); return l.length ? l[l.length - 1].innerText.trim() : ""; };
+  // Die Antwort auf claude.ai mischt Text, Arbeitsschritte, Timer und versteckte Vorlesetexte.
+  // Hier wird getrennt: "blocks" ist der Text nach dem letzten Schritt, "fresh" heißt, danach kam kein Schritt mehr.
+  const TEXT = "p,li,h1,h2,h3,h4,h5,h6,pre,blockquote,tr", STEP = 'button,[role="button"],[aria-expanded],summary';
+  const NOISE = /^(läuft|fertig|running|done|(\d+\s*(std|min|sek|h|m|s|sec)\.?\s*)+|[\uE000-\uF8FF\s]*)$/i;
+  function reply() {
+    const l = $$('.font-claude-response, .font-claude-message, [data-testid="assistant-message"]').filter(seen).filter((e, _, a) => !a.some((o) => o !== e && o.contains(e)));
+    const r = l[l.length - 1], none = { blocks: [], key: "", raw: "", fresh: false };
+    if (!r) return none;
+    const raw = r.innerText.trim(), groups = [[]], known = new Map();
+    let steps = false;
+    const up = (n, sel) => { const e = n.closest(sel); return e && e !== r && r.contains(e) ? e : null; };
+    const walk = document.createTreeWalker(r, NodeFilter.SHOW_TEXT);
+    for (let n; (n = walk.nextNode());) {
+      const e = n.parentElement; if (!e || !n.data.trim() || /^(STYLE|SCRIPT)$/.test(e.tagName)) continue;
+      const box = up(e, TEXT), step = up(e, STEP);
+      if (!box || (step && !box.contains(step))) { if (!up(e, "svg")) { steps = true; if (groups[groups.length - 1].length) groups.push([]); } continue; }
+      if (step) continue; // Quellenknopf mitten im Satz
+      const c = e.getBoundingClientRect(); if (c.width <= 1 || c.height <= 1) continue; // nur für Vorleseprogramme
+      let b = known.get(box);
+      if (!b) { b = { tag: box.tagName.toLowerCase(), parts: [] }; known.set(box, b); groups[groups.length - 1].push(b); }
+      if (b.tag === "tr" && b.cell && b.cell !== up(e, "td,th")) b.parts.push(["  ·  ", false]);
+      if (b.tag === "tr") b.cell = up(e, "td,th");
+      b.parts.push([b.tag === "pre" ? n.data : n.data.replace(/\s+/g, " "), !!up(e, "strong,b,th")]);
+    }
+    const clean = groups.map((g) => g.filter((b) => !NOISE.test(b.parts.map((x) => x[0]).join("").trim()))).filter((g, k, a) => g.length || k === a.length - 1);
+    let fresh = clean[clean.length - 1].length > 0, blocks = fresh ? clean[clean.length - 1] : clean[clean.length - 2] || [];
+    if (!blocks.length && !steps) return { ...none, raw };
+    if (!blocks.length) {
+      // Aufbau unbekannt: Zeilen ohne Timer; doppelte Zeilen sind Schritte
+      const lines = raw.split("\n").map((x) => x.trim()).filter((x) => !NOISE.test(x));
+      blocks = lines.filter((x, k) => x !== lines[k - 1] && x !== lines[k + 1]).filter((x) => /[.!?:]$/.test(x) && !/\d\s*(std|min|sek|sec)\.?$/i.test(x)).map((x) => ({ tag: "p", parts: [[x, false]] }));
+      fresh = blocks.length > 0 && blocks[blocks.length - 1].parts[0][0] === raw.split("\n").pop().trim();
+    }
+    return { blocks, raw, fresh, key: blocks.map((b) => b.tag + b.parts.map((x) => x[0]).join("")).join("\n") };
+  }
   const question = () => { const l = $$('[data-testid="user-message"]').filter(seen); return l.length ? l[l.length - 1].innerText.trim() : ""; };
   const dialog = () => $$('[role="dialog"], [role="alertdialog"]').some(seen);
 
@@ -52,9 +86,19 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:WkOutfit,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
 .cover{position:fixed;inset:0;z-index:2147483646;background:radial-gradient(ellipse 90% 70% at 50% 108%,rgb(31,70,86),rgb(12,32,43) 70%);color:#f4f7f8;display:flex;flex-direction:column;padding:28px 40px}
 .cover[hidden],.back[hidden]{display:none}
-.talk{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;width:100%;max-width:960px;margin:12px auto 40px}
-.q{font-size:20px;font-weight:300;color:#ffc247;margin-bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
-.a{font-size:34px;font-weight:300;line-height:1.35;white-space:pre-wrap;overflow-y:auto;min-height:0;touch-action:pan-y}
+.talk{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:center;overflow:hidden;width:100%;max-width:960px;margin:12px auto 40px}
+.q{font-size:20px;font-weight:300;line-height:1.35;color:#ffc247;margin-bottom:18px;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;flex:none}
+.a{font-size:36px;font-weight:300;line-height:1.35;overflow-y:auto;min-height:0;touch-action:pan-y;scrollbar-width:none;transition:opacity .3s}
+.a::-webkit-scrollbar{display:none}
+.a.long{font-size:27px;line-height:1.42}
+.a.over{-webkit-mask-image:linear-gradient(transparent,#000 36px,#000 calc(100% - 36px),transparent);padding:30px 0}
+.a.old{opacity:.5}
+.a>*+*{margin-top:.55em}
+.a .li{padding-left:1.1em;position:relative}.a .li+.li{margin-top:.3em}
+.a .li::before{content:"";position:absolute;left:.15em;top:.56em;width:.3em;height:.3em;border-radius:50%;background:#ffc247}
+.a .h{font-weight:500}.a .tr+.tr{margin-top:.25em}
+.a .pre{white-space:pre-wrap;font-size:.75em;background:rgba(255,255,255,.07);border-radius:14px;padding:14px 18px}
+.a b{font-weight:500}
 .foot{display:flex;flex-direction:column;align-items:center;gap:16px}
 .orb{width:200px;height:200px;border-radius:50%;border:0;background:#ffc247;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:transform .12s,width .25s,height .25s;box-shadow:0 0 0 0 rgba(255,194,71,.35)}
 .orb:active{transform:scale(.93);background:#ffd582}
@@ -65,6 +109,11 @@
 .live .orb i{animation:bar 1s ease-in-out infinite alternate}
 .live .orb i:nth-child(2){animation-delay:-.3s}.live .orb i:nth-child(3){animation-delay:-.6s}.live .orb i:nth-child(4){animation-delay:-.15s}
 .say{font-size:24px;font-weight:300;min-height:30px;text-align:center}
+.tip{font-size:16px;font-weight:300;opacity:.65;min-height:20px;margin-top:-10px}
+.work .orb{animation:none}
+.work .orb i{height:15px!important;width:15px;border-radius:50%;animation:dot 1.2s ease-in-out infinite!important}
+.work .orb i:nth-child(1),.work .orb i:nth-child(5){display:none}
+.work .orb i:nth-child(3){animation-delay:.18s!important}.work .orb i:nth-child(4){animation-delay:.36s!important}
 .busy .orb{opacity:.6}
 .filled{justify-content:space-between}
 .filled .orb{width:108px;height:108px}.filled .orb i{zoom:.55}
@@ -74,6 +123,7 @@
 .plain:active,.back:active{background:#ffc247;color:#1c1604}
 @keyframes ring{0%{box-shadow:0 0 0 0 rgba(255,194,71,.45)}100%{box-shadow:0 0 0 44px rgba(255,194,71,0)}}
 @keyframes bar{to{transform:scaleY(.45)}}
+@keyframes dot{0%,60%,100%{transform:none;opacity:.45}30%{transform:translateY(-9px);opacity:1}}
 @media (prefers-reduced-motion:reduce){.orb,.orb i{animation:none!important;transition:none}}`;
 
   function start() {
@@ -83,11 +133,11 @@
     const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); root.adoptedStyleSheets = [sheet];
     try { const f = new FontFace("WkOutfit", Uint8Array.from(atob(FONT), (c) => c.charCodeAt(0)).buffer, { weight: "100 900" }); document.fonts.add(f); f.load(); } catch (e) { }
     const cover = el("div", "cover", "", root), talk = el("div", "talk", "", cover), q = el("div", "q", "", talk), a = el("div", "a", "", talk);
-    const foot = el("div", "foot", "", cover), orb = el("button", "orb", "", foot), say = el("div", "say", "Wird geladen …", foot);
+    const foot = el("div", "foot", "", cover), orb = el("button", "orb", "", foot), say = el("div", "say", "Wird geladen …", foot), tip = el("div", "tip", "", foot);
     for (let n = 0; n < 5; n++) el("i", "", "", orb);
     orb.setAttribute("aria-label", "Sprechen");
     const plain = el("button", "plain", "Normale Ansicht", cover), back = el("button", "back", "Wandansicht", root);
-    const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false;
+    const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false, raw = "", moved = 0, workAt = 0, lastAsked = "", head = "", shownAt = 0;
     orb.onclick = () => {
       const s = stopButton();
       if (s) { startedAt = 0; s.click(); return; }
@@ -99,6 +149,14 @@
     plain.onclick = () => { normal = true; tick(); };
     back.onclick = () => { normal = false; tick(); };
     a.addEventListener("touchstart", () => { scrolled = true; }, { passive: true });
+    const paint = (blocks) => {
+      a.textContent = "";
+      for (const b of blocks) {
+        const e = el("div", /^h\d$/.test(b.tag) ? "h" : b.tag, "", a);
+        for (const [t, bold] of b.parts) if (bold) el("b", "", t, e); else e.append(t);
+      }
+      a.classList.toggle("long", a.textContent.length > 220);
+    };
     function tick() {
       const live = !!stopButton(), ready = !!(input() && (live || voiceButton()));
       if (ready) known = true;
@@ -108,13 +166,31 @@
       cover.hidden = normal || !show; back.hidden = !(normal && known && chat);
       if (live) { startedAt = 0; if (Date.now() - ping > 30000) { ping = Date.now(); window.chrome.webview.postMessage("lesen"); } }
       if (startedAt && Date.now() - startedAt > 10000) { startedAt = 0; normal = true; }
-      const text = reply(), asked = question();
-      if (text !== last) { last = text; changed = Date.now(); a.textContent = text; if (!scrolled || live) a.scrollTop = a.scrollHeight; }
+      const now = Date.now(), r = reply(), asked = question(), text = r.key;
+      if (asked !== lastAsked) { lastAsked = asked; scrolled = false; workAt = 0; }
+      if (r.raw !== raw) { raw = r.raw; moved = now; }
+      if (text !== last) {
+        const h = text.slice(0, 12);
+        if (!head || !text.startsWith(head)) { shownAt = now; scrolled = false; a.scrollTop = 0; }
+        head = h; last = text; changed = now; paint(r.blocks);
+      }
+      // Es bewegt sich etwas, aber kein neuer Antworttext: Claude arbeitet noch
+      const work = !!raw && !r.fresh && now - moved < 6000;
+      if (!work) workAt = 0; else if (!workAt) workAt = now;
+      const over = a.scrollHeight > a.clientHeight + 4 || (a.classList.contains("over") && a.scrollHeight > a.clientHeight - 56);
+      a.classList.toggle("over", over);
+      a.classList.toggle("old", work);
+      // Lange Antworten laufen in Vorlesegeschwindigkeit mit (rund 15 Zeichen je Sekunde), bis jemand selbst scrollt
+      if (!scrolled && over && text) a.scrollTo({ top: a.scrollHeight * (now - shownAt) * 0.015 / text.length - a.clientHeight * 0.5, behavior: "smooth" });
       q.textContent = asked;
       cover.classList.toggle("filled", !!(text || asked));
       cover.classList.toggle("live", live);
+      cover.classList.toggle("work", work);
       cover.classList.toggle("busy", !!startedAt || !known);
-      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : live ? (Date.now() - changed < 2500 && text ? "Claude antwortet. Tippen beendet." : "Sprich einfach. Tippen beendet.") : "Tippen und sprechen";
+      const sec = workAt ? Math.round((now - workAt) / 1000) : 0;
+      const long = sec < 60 ? sec + " Sek." : Math.floor(sec / 60) + " Min. " + (sec % 60) + " Sek.";
+      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : work ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
+      tip.textContent = live ? "Tippen beendet das Gespräch" : "";
     }
     tick(); setInterval(tick, 400);
   }

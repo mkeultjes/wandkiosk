@@ -7,12 +7,13 @@
   "Claude-Ansicht ohne Datum und Uhrzeit"
  ],
  "ui": {
-  "version": "1.10.2",
-  "file": "ui-1.10.2.json",
-  "sha256": "cf7972b55f0c1a0404e68fd27b2e4a10e52fa48e35995b45eafae1d77479bedc",
-  "min": "1.10",
+  "version": "1.11.1",
+  "file": "ui-1.11.1.json",
+  "sha256": "40250463abd19b017edc8a10dc1ee1ff6d063067d34446abd9ac969f54d89c41",
+  "min": "1.11",
   "notes": [
-   "Claude-Ansicht ohne Datum und Uhrzeit"
+   "Claude-Ansicht zeigt nur noch die Antwort, keine Arbeitsschritte",
+   "Lange Antworten laufen in Vorlesegeschwindigkeit mit"
   ]
  }
 }
