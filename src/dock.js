@@ -95,7 +95,9 @@
     g.addEventListener("click", menu);
     const side = el("div", "wk-side"); const c = el("button", "wk-claude"); c.innerHTML = MIC; c.appendChild(el("span", "", "Claude")); c.addEventListener("click", () => send("claude"));
     const v = el("button", "wk-claude"); v.innerHTML = MIC; v.appendChild(el("span", "", "ChatGPT")); v.addEventListener("click", () => send("chatgpt"));
-    side.append(k, ...("__DEV__" === "false" ? [] : [c]), v, g); // Claude nur mit Entwickleroptionen dock.appendChild(side); // „Hier bleiben“ ändert beim Antippen die Breite, deshalb links von Claude: so bleibt Claude an seinem Platz
+    // „Hier bleiben“ ändert beim Antippen die Breite, deshalb links: so bleiben die Knöpfe rechts an ihrem Platz
+    side.append(k, ...("__DEV__" === "false" ? [] : [c]), v, g); // Claude nur mit Entwickleroptionen
+    dock.appendChild(side);
   }
 
   // ── Fenster „WandKiosk“ ── Updates und die paar Dinge, für die man sonst die Einstellungen bräuchte
@@ -668,22 +670,22 @@
   const CSS = `
 .nav{opacity:0!important;pointer-events:none!important}
 .wk-dock button,.wk-sheet button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-.wk-dock{position:absolute;left:36px;right:44px;bottom:0;height:52px;z-index:24;display:flex;justify-content:space-between;align-items:stretch;font:500 20px/1 var(--af-sans);color:var(--af-ink);transition:opacity .4s}
+.wk-dock{position:absolute;left:14px;right:14px;bottom:0;height:52px;z-index:24;display:flex;justify-content:space-between;align-items:stretch;gap:8px;white-space:nowrap;font:500 18px/1 var(--af-sans);color:var(--af-ink);transition:opacity .4s}
 .wk-dock.off{opacity:0;pointer-events:none}
-.wk-pages{display:flex}
-.wk-pages button{padding:0 20px;color:var(--af-ink-2);position:relative;transition:color .2s}
+.wk-pages{display:flex;min-width:0;overflow-x:auto;scrollbar-width:none}
+.wk-pages button{padding:0 11px;color:var(--af-ink-2);position:relative;transition:color .2s}
 .wk-pages button.on{color:var(--af-ink)}
-.wk-pages button.on::after{content:"";position:absolute;left:20px;right:20px;bottom:6px;height:4px;border-radius:2px;background:var(--af-accent)}
+.wk-pages button.on::after{content:"";position:absolute;left:11px;right:11px;bottom:6px;height:4px;border-radius:2px;background:var(--af-accent)}
 .wk-pages button:active{color:var(--af-accent)}
-.wk-pin{display:flex;align-items:center;gap:8px;padding:0 16px!important;margin:4px 0 6px;border-radius:12px;color:var(--af-ink-2)!important}
+.wk-pin{display:flex;align-items:center;gap:6px;padding:0 10px!important;margin:4px 0 6px;border-radius:12px;color:var(--af-ink-2)!important}
 .wk-pin i{font-style:normal;font-size:17px;opacity:.7;font-variant-numeric:tabular-nums}
 .wk-pin svg{width:20px;height:20px}
 .wk-pin.on{background:var(--af-accent)!important;color:#1c1604!important}
 .wk-pin:active,.wk-gear:active{opacity:.6}
-.wk-claude{display:flex;align-items:center;gap:8px;padding:0 16px!important;margin:4px 0 6px;border-radius:12px}
+.wk-claude{display:flex;align-items:center;gap:5px;padding:0 9px!important;margin:4px 0 6px;border-radius:12px}
 .wk-claude svg{width:20px;height:20px}
 .wk-claude:active{background:var(--af-accent)!important;color:#1c1604}
-.wk-side{display:flex;align-items:stretch;gap:6px}
+.wk-side{display:flex;flex:none;align-items:stretch;gap:2px}
 .wk-gear{display:flex;align-items:center;gap:8px;padding:0 12px!important;margin:4px 0 6px;border-radius:12px;color:var(--af-ink-2)!important}
 .wk-gear svg{width:24px;height:24px}
 .wk-gear.new{color:var(--af-accent)!important}

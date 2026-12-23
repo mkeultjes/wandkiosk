@@ -6,12 +6,12 @@
   "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
-  "version": "1.24.5",
-  "file": "ui-1.24.5.json",
-  "sha256": "3aae806705074df7378622aa90aacb0d143468274ed8c9404da669679b6b3e0b",
+  "version": "1.24.6",
+  "file": "ui-1.24.6.json",
+  "sha256": "757e1c11945611f7ce7c34aa1002ab6dd2f80fcccaacf7e7ccd6a266568db31a",
   "min": "1.24",
   "notes": [
-   "To-do-Listen im Stil des Kalenders"
+   "Claude, ChatGPT, Hier bleiben und Zahnrad wieder sichtbar"
   ]
  }
 }
