@@ -6,13 +6,12 @@
   "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
-  "version": "1.22.2",
-  "file": "ui-1.22.2.json",
-  "sha256": "0c5f950956137be87ea752418258b51a8529ae08b572defc5224e06cae1d85ae",
-  "min": "1.22",
+  "version": "1.24.1",
+  "file": "ui-1.24.1.json",
+  "sha256": "c9b71939063aa32b3ed613cb1c6507c4f4a6ea677bb2efc323f74a69206a1379",
+  "min": "1.24",
   "notes": [
-   "Neuer Kalender auf der Seite „Woche“: Woche, Monat, Tagesdetails, Farben je Kalender",
-   "Stummschalten: Anzeige auch während Claude arbeitet, genaueres Protokoll"
+   "Claude: Knopf „Modell“ zum Auswählen des Modells"
   ]
  }
 }

@@ -133,6 +133,8 @@
 .busy .orb{opacity:.6}
 .filled{justify-content:space-between}
 .filled .orb{width:108px;height:108px}.filled .orb i{zoom:.55}
+.model{position:fixed;right:96px;bottom:22px;height:56px;border:0;border-radius:28px;padding:0 22px;font-size:17px;cursor:pointer;color:#f4f7f8;background:rgba(255,255,255,.1)}
+.model:active{background:#ffc247;color:#1c1604}
 .plain,.back{position:fixed;border:0;border-radius:24px;font-size:16px;padding:12px 20px;cursor:pointer;color:#f4f7f8;background:rgba(255,255,255,.1)}
 .plain{right:24px;bottom:22px;width:56px;height:56px;border-radius:50%;padding:0;display:flex;align-items:center;justify-content:center}
 .plain svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -182,6 +184,18 @@
       auto = true; speak(v, true); tick();
     };
     plain.onclick = () => { normal = true; tick(); };
+    // Modellauswahl: Claude selbst hat sie – also dorthin wechseln und sie gleich aufklappen
+    const model = el("button", "model", "Modell", cover);
+    model.onclick = () => {
+      const stop = stopButton(); if (stop) stop.click();
+      pending = false; startedAt = 0; normal = true; tick();
+      setTimeout(() => {
+        const m = $$('[data-testid="model-selector-dropdown"]').find(seen) || buttons().find((b) => /^(claude )?(fable|opus|sonnet|haiku)\b/i.test(b.textContent.trim()));
+        if (!m) return;
+        m.dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, cancelable: true, button: 0, pointerType: "mouse" }));
+        if (m.getAttribute("aria-expanded") !== "true") m.click();
+      }, 600);
+    };
     back.onclick = () => { normal = false; tick(); };
     a.addEventListener("touchstart", () => { scrolled = true; }, { passive: true });
     const paint = (blocks) => {
