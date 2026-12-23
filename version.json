@@ -1,10 +1,10 @@
 {
- "version": "1.15",
- "file": "WandKiosk-1.15.exe",
- "sha256": "8e7e0f80a839cd4bcda8507fb78faa884d9f11c3824353565cdd68902f723c2b",
+ "version": "1.16",
+ "file": "WandKiosk-1.16.exe",
+ "sha256": "7218487687f690e56be1007e7594fe4983cb22f5f5f1dffcb0288c35eb72329d",
  "notes": [
-  "Claude: Die Aufnahme startet mit einem echten Tastendruck, wie beim Antippen",
-  "Im Protokoll steht, ob das Mikrofon offen ist"
+  "Claude: Ein Gespräch ohne Mikrofon wird beendet und neu gestartet",
+  "Das Protokoll zeigt, woran der Start hängt"
  ],
  "ui": {
   "version": "1.11.1",

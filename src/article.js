@@ -25,6 +25,7 @@
   const input = () => $$('[contenteditable="true"]').find(seen);
   const buttons = () => $$("button").filter(seen);
   const DICT = /dikt|dictat|aufnahme|record|mikrofon|microphone/i;
+  let micOpen = false;
   function voiceButton() {
     const all = buttons();
     const named = all.find((b) => /sprachmodus|sprachchat|sprachgespräch|voice.?(mode|chat|conversation)/i.test(label(b)) && !/beenden|stop|end |einstellung|setting/i.test(label(b)));
@@ -140,7 +141,7 @@
     orb.setAttribute("aria-label", "Sprechen");
     const plain = el("button", "plain", "Normale Ansicht", cover), back = el("button", "back", "Wandansicht", root);
     const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false, raw = "", moved = 0, workAt = 0, lastAsked = "", head = "", shownAt = 0;
-    let auto = false, pending = false, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
+    let auto = false, pending = false, deafAt = 0, noted = "", notes = 0, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
     // Die Leiste von WandKiosk liegt oben (72 Gerätepixel): um die Hälfte höher sitzt das Symbol in der Bildschirmmitte
     cover.style.setProperty("--up", 36 / (window.devicePixelRatio || 1) + "px");
     // Von selbst gestartet zählt ein Klick aus dem Skript für die Seite nicht als Berührung: Das Mikrofon bliebe taub.
@@ -186,6 +187,14 @@
         const said = asked.toLowerCase().replace(/[^a-zäöüß]+/g, " ").trim();
         done = live && /(^| )ich bin (jetzt )?fertig( danke)?$/.test(said) ? { at: now, only: /^((ok|okay|so|gut|danke|claude) )*ich bin (jetzt )?fertig( danke)?$/.test(said) } : null;
       }
+      // Fürs Protokoll: woran der Start von selbst hängt (ohne Gesprächsinhalte)
+      const vb = voiceButton(), sb = stopButton(), name = (b) => b ? (label(b) || b.textContent.trim() || "ohne Namen").slice(0, 40) : "-";
+      const state = "Seite " + location.pathname.split("/")[1] + ", Start " + name(vb) + ", Stopp " + name(sb) + ", Frage " + (asked ? "ja" : "nein") + ", verdeckt " + (cover.hidden ? "nein" : "ja") + ", Mikro " + (micOpen ? "offen" : "zu");
+      if (state !== noted && notes < 20) { noted = state; notes++; window.chrome.webview.postMessage("stand " + state); }
+      // Die Seite zeigt ein laufendes Gespräch, hat aber nie ein Mikrofon bekommen: beenden, dann neu starten
+      if (!auto && live && !micOpen && show && !normal && !asked) {
+        if (!deafAt) deafAt = now; else if (now - deafAt >= 2500) { deafAt = 0; sb.click(); }
+      } else deafAt = 0;
       // Beim Öffnen sofort zuhören, einmal je neuem Gespräch. Kurz warten, bis die Seite ihren Knopf wirklich bedient.
       if (!auto && show && !normal && !live && !asked && location.pathname === "/new") {
         const v = voiceButton();
@@ -230,7 +239,7 @@
   const md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     const get = md.getUserMedia.bind(md), note = (t) => window.chrome.webview.postMessage("mikro " + t);
-    md.getUserMedia = (c) => get(c).then((s) => { if (c && c.audio) note("offen"); return s; }, (e) => { note(e.name); throw e; });
+    md.getUserMedia = (c) => get(c).then((s) => { if (c && c.audio) { micOpen = true; note("offen"); } return s; }, (e) => { note(e.name); throw e; });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();
