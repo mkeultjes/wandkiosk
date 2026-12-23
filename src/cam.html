@@ -1,0 +1,47 @@
+<!doctype html><meta charset="utf-8"><video id="v" muted playsinline width="32" height="24"></video>
+<script>
+// Bewegungserkennung: vergleicht zweimal pro Sekunde ein 32×24-Graubild. Bilder verlassen diese Seite nur als
+// Kamerabild, wenn Home Assistant es mit Passwort abruft.
+const W = 32, H = 24, send = (cmd, value) => window.chrome.webview.postMessage(JSON.stringify({ cmd, value }));
+const v = document.getElementById("v"), small = Object.assign(document.createElement("canvas"), { width: W, height: H });
+const ctx = small.getContext("2d", { willReadFrequently: true });
+let last = null, hits = 0;
+function changed(a, b) {               // Anteil veränderter Felder; Helligkeitssprünge des ganzen Bildes zählen nicht
+  let d = 0; for (let i = 0; i < a.length; i++) d += b[i] - a[i];
+  d /= a.length;
+  let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(b[i] - a[i] - d) > 18) n++;
+  return n / a.length;
+}
+function tick() {
+  if (v.readyState < 2) return;
+  ctx.drawImage(v, 0, 0, W, H);
+  const p = ctx.getImageData(0, 0, W, H).data, g = new Float32Array(W * H);
+  for (let i = 0; i < g.length; i++) g[i] = 0.3 * p[i * 4] + 0.59 * p[i * 4 + 1] + 0.11 * p[i * 4 + 2];
+  if (last) {
+    const c = changed(last, g);
+    hits = c > 0.015 && c < 0.8 ? hits + 1 : 0;
+    if (hits >= 2) { hits = 0; send("motion", c); }
+  }
+  last = g;
+}
+window.shot = () => {
+  if (v.readyState < 2) return "";
+  const c = Object.assign(document.createElement("canvas"), { width: v.videoWidth, height: v.videoHeight });
+  c.getContext("2d").drawImage(v, 0, 0);
+  return c.toDataURL("image/jpeg", 0.8).split(",")[1];
+};
+async function start() {
+  try {
+    const want = { width: { ideal: 640 }, height: { ideal: 480 }, frameRate: { ideal: 10 } };
+    let s = await navigator.mediaDevices.getUserMedia({ video: { ...want, facingMode: "user" } });
+    const front = (await navigator.mediaDevices.enumerateDevices()).find((d) => d.kind === "videoinput" && /front|user/i.test(d.label));
+    if (front && s.getVideoTracks()[0].getSettings().deviceId !== front.deviceId) {
+      s.getTracks().forEach((t) => t.stop());
+      s = await navigator.mediaDevices.getUserMedia({ video: { ...want, deviceId: { exact: front.deviceId } } });
+    }
+    s.getVideoTracks()[0].onended = () => { send("camError", "Kamera getrennt"); setTimeout(start, 30000); };
+    v.srcObject = s; await v.play(); last = null; send("camReady", s.getVideoTracks()[0].label);
+  } catch (e) { send("camError", e.name + ": " + e.message); setTimeout(start, 30000); }
+}
+setInterval(tick, 500); start();
+</script>

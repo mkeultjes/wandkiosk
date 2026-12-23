@@ -1,0 +1,38 @@
+WandKiosk 1.3 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
+
+EINRICHTEN
+1. S-Modus abschalten (Microsoft Store, nicht umkehrbar).
+2. WandKiosk.exe in einen festen Ordner kopieren, z. B. Dokumente\WandKiosk.
+3. Starten. Bei der SmartScreen-Warnung: Weitere Informationen > Trotzdem ausführen.
+4. Adresse aus Ambiframe (Tab "Gerät") eintragen, Passwort notieren, Speichern.
+5. Firewall-Abfrage: nur "Private Netzwerke" zulassen.
+6. Bei Home Assistant anmelden, "Angemeldet bleiben" aktivieren.
+
+HOME ASSISTANT
+Einstellungen > Geräte & Dienste > Integration hinzufügen > Fully Kiosk Browser
+Host = IP-Adresse des Lenovo, Passwort = aus den Einstellungen, SSL aus.
+
+BEDIENEN
+Blättern: mit dem Finger nach links oder rechts wischen (Pfeile in Ambiframe
+eingeschaltet lassen).
+Einstellungen: fünfmal schnell in die Ecke oben links tippen, oder Strg+Alt+K.
+Bildschirm aus = schwarz und Helligkeit 0. Antippen weckt ihn.
+Protokoll: %LOCALAPPDATA%\WandKiosk\log.txt
+
+KAMERA (ab 1.1)
+In den Einstellungen "Kamera: Bewegung weckt den Bildschirm" einschalten.
+Windows: Einstellungen > Datenschutz > Kamera > Desktop-Apps den Zugriff erlauben.
+Die Auswertung läuft nur auf dem Gerät, es wird nichts gespeichert. Ein
+Kamerabild ist nur mit dem Passwort über Home Assistant abrufbar.
+
+AKTUALISIEREN (ab 1.3 automatisch)
+Zwischen 3 und 5 Uhr sucht WandKiosk auf GitHub (mkeultjes/wandkiosk) nach einer
+neuen Version und installiert sie. Startet sie nicht richtig, kommt die alte
+zurück. Sofort: Einstellungen > "Update suchen". Abschalten: Haken entfernen.
+Von Hand: "Zu Windows", WandKiosk.exe ersetzen, neu starten.
+
+ENTFERNEN
+"Mit Windows starten" ausschalten, dann WandKiosk.exe und den Ordner
+%LOCALAPPDATA%\WandKiosk löschen.
+
+Enthält Microsoft.Web.WebView2 (Copyright Microsoft Corporation).
