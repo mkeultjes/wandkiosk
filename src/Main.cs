@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.8.0.0")]
+[assembly: AssemblyVersion("1.9.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -111,7 +111,7 @@ namespace WandKiosk {
     bool updating; DateTime lastCheck = DateTime.MinValue;
     const string CamHost = "kamera.wandkiosk"; WebView2 cam; CoreWebView2Environment env; volatile bool camReady;
     DateTime lastActive = DateTime.Now, screenChanged = DateTime.MinValue;
-    Panel reader; DateTime readAt;
+    Panel reader; WebView2 page; DateTime readAt; int readMinutes = 5;
     WebView2 web; ApiServer api; string scriptId; int volume = 70;
     volatile bool screenOn = true; bool dialogOpen;
 
@@ -130,7 +130,12 @@ namespace WandKiosk {
       black.MouseDown += (s, e) => SetScreen(true);
       Controls.Add(black); Controls.Add(offline); Controls.Add(pill);
       retry.Tick += (s, e) => { retry.Stop(); Home(); };
-      idle.Tick += (s, e) => { if (reader != null && (DateTime.Now - readAt).TotalMinutes >= 5) CloseArticle(); };
+      idle.Tick += (s, e) => { 
+        if (reader == null) return;
+        // Wer mit Claude spricht oder ein Video schaut, tippt nicht: Ton zählt auch als Benutzung
+        if (page != null && page.CoreWebView2 != null && page.CoreWebView2.IsDocumentPlayingAudio && !page.CoreWebView2.IsMuted) lastActive = readAt = DateTime.Now;
+        if ((DateTime.Now - readAt).TotalMinutes >= readMinutes) CloseArticle();
+      };
       idle.Tick += (s, e) => { if (cfg.Motion && camReady && cfg.OffMinutes > 0 && screenOn && !dialogOpen && (DateTime.Now - lastActive).TotalMinutes >= cfg.OffMinutes) SetScreen(false); };
       idle.Start();
       updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; lastLook = DateTime.MinValue.AddDays(1); offer = null; offerUi = null; UpdateNow(false); } else if ((DateTime.Now - lastLook).TotalHours > 6) LookQuietly(); };
@@ -365,14 +370,16 @@ namespace WandKiosk {
       else if (cmd == "reload") UI(Home);
       else if (cmd == "article") {
         var v = m["value"] as Dictionary<string, object>;
-        if (v != null && IsWeb(v["url"] as string)) UI(() => OpenArticle((string)v["url"], v["source"] as string));
+        if (v != null && IsWeb(v["url"] as string)) UI(() => OpenArticle((string)v["url"], v["source"] as string, false));
       }
+      else if (cmd == "claude") UI(() => OpenArticle(Claude + "/new", "Claude", true));
     }
 
     // ── Artikel lesen ── eigener Browser über der Anzeige, ohne Zugriff auf die Funktionen von WandKiosk
-    async void OpenArticle(string url, string source) {
+    const string Claude = "https://claude.ai";
+    async void OpenArticle(string url, string source, bool talk) {
       if (reader != null || env == null || dialogOpen) return;
-      lastActive = readAt = DateTime.Now;
+      lastActive = readAt = DateTime.Now; readMinutes = talk ? 10 : 5;
       var box = reader = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(12, 32, 43) };
       var bar = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Color.FromArgb(12, 32, 43) };
       var info = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(244, 247, 248), Font = new Font("Segoe UI", 14f), TextAlign = ContentAlignment.MiddleCenter, Text = "Wird geladen …" };
@@ -390,28 +397,30 @@ namespace WandKiosk {
       try {
         await w.EnsureCoreWebView2Async(env);
         if (reader != box) return;
+        page = w;
         var c = w.CoreWebView2; var o = c.Settings;
         o.AreDefaultContextMenusEnabled = false; o.AreDevToolsEnabled = false; o.IsStatusBarEnabled = false; o.AreHostObjectsAllowed = false;
         o.AreDefaultScriptDialogsEnabled = false; o.IsPasswordAutosaveEnabled = false; o.IsGeneralAutofillEnabled = false;
         o.IsPinchZoomEnabled = false; o.IsSwipeNavigationEnabled = false;
-        w.ZoomFactor = 1.25;
+        w.ZoomFactor = talk ? 1.1 : 1.25;
         sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "Ton an" : "Ton aus"; };
-        c.PermissionRequested += (s, e) => e.State = CoreWebView2PermissionState.Deny;
+        // Mikrofon nur für Claude, und nur solange dieses Fenster offen ist
+        c.PermissionRequested += (s, e) => e.State = talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == Claude ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         c.DownloadStarting += (s, e) => e.Cancel = true;
         c.NewWindowRequested += (s, e) => { e.Handled = true; if (e.IsUserInitiated && IsWeb(e.Uri)) c.Navigate(e.Uri); };
         // Nur Webseiten, und nie zurück in Home Assistant
         c.NavigationStarting += (s, e) => { if (!IsWeb(e.Uri) || Origin(e.Uri) == Origin(cfg.Url)) e.Cancel = true; };
-        c.NavigationCompleted += (s, e) => { if (e.IsSuccess) info.Text = source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = "Der Artikel lässt sich gerade nicht laden"; };
+        c.NavigationCompleted += (s, e) => { if (e.IsSuccess) info.Text = source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? "Claude ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
         c.ProcessFailed += (s, e) => UI(CloseArticle);
         // Einzige Nachricht aus dem Artikel: Es liest noch jemand
         c.WebMessageReceived += (s, e) => { lastActive = readAt = DateTime.Now; };
-        await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js"));
+        await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js").Replace("__TALK__", talk ? "true" : "false"));
         if (reader == box) c.Navigate(url);
       } catch (Exception x) { Config.Log("Artikel: " + x.Message); if (reader == box) CloseArticle(); }
     }
     void CloseArticle() {
       if (reader == null) return;
-      var box = reader; reader = null;
+      var box = reader; reader = null; page = null;
       Controls.Remove(box); box.Dispose();
       lastActive = DateTime.Now;
       if (web != null && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson("{\"articleClosed\":true}");

@@ -1,18 +1,9 @@
 {
- "version": "1.8",
- "file": "WandKiosk-1.8.exe",
- "sha256": "40134230b5bf7d8979875bd9e61a1febbcbe461b65fa8d2b3c9523cfca8a9b79",
+ "version": "1.9",
+ "file": "WandKiosk-1.9.exe",
+ "sha256": "7b4b589ee43bdd52e10dd8d5dd288d117e22a2aaad61316f042d75b9ef43a036",
  "notes": [
-  "Updates direkt in Ambiframe: Zahnrad unten rechts",
-  "Neue Funktionen kommen meist, ohne dass WandKiosk neu startet"
- ],
- "ui": {
-  "version": "1.8.1",
-  "file": "ui-1.8.1.json",
-  "sha256": "c56e076b5e7dc529ffe2350ecb681a624a371212657659c2e21dc539828c0bae",
-  "min": "1.8",
-  "notes": [
-   "„Hier bleiben“ zeigt, wie viele Minuten die Seite noch stehen bleibt"
-  ]
- }
+  "Neu in der Leiste: mit Claude sprechen",
+  "„Hier bleiben“ zeigt, wie viele Minuten die Seite noch stehen bleibt"
+ ]
 }

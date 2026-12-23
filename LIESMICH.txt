@@ -1,4 +1,4 @@
-WandKiosk 1.8 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
+WandKiosk 1.9 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
 
 EINRICHTEN
 1. S-Modus abschalten (Microsoft Store, nicht umkehrbar).
@@ -15,6 +15,9 @@ Host = IP-Adresse des Lenovo, Passwort = aus den Einstellungen, SSL aus.
 BEDIENEN
 Blättern: mit dem Finger nach links oder rechts wischen (Pfeile in Ambiframe
 eingeschaltet lassen).
+Claude (ab 1.9): Knopf in der Leiste öffnet claude.ai. Einmal anmelden, dann im Chat das
+Wellen-Symbol antippen und sprechen. Das Mikrofon ist nur für claude.ai und nur bei
+geöffnetem Fenster frei. Windows: Einstellungen > Datenschutz > Mikrofon > Desktop-Apps erlauben.
 Zahnrad unten rechts (ab 1.8): Updates, Neu laden, Bildschirm aus, Einstellungen.
 Steht dort "Update", gibt es eine neue Version.
 Einstellungen: fünfmal schnell in die Ecke oben links tippen, oder Strg+Alt+K.

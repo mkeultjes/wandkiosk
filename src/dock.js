@@ -48,6 +48,7 @@
   window.addEventListener("click", (e) => { allow = e.composedPath().some((n) => n.classList && (n.classList.contains("qmenu") || n.classList.contains("act"))); }, true);
 
   // ── Leiste ──
+  const MIC = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5.500a3.500 3.500 0 1 0-7 0V11a3.500 3.500 0 0 0 3.500 3.500zM18 11a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.940V22h2v-3.060A8 8 0 0 0 20 11z"/></svg>';
   const PIN = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2z"/></svg>';
   function tidy() {
     if (!d || !d.isConnected) { const x = find(document, "AF-DISPLAY"); if (!x || !x.shadowRoot || !x.display) return; attach(x); }
@@ -79,7 +80,8 @@
     const g = el("button", "wk-gear" + (news() ? " new" : "")); g.innerHTML = GEAR; g.setAttribute("aria-label", "WandKiosk");
     if (news()) g.insertBefore(el("span", "", "Update"), g.firstChild);
     g.addEventListener("click", menu);
-    const side = el("div", "wk-side"); side.append(k, g); dock.appendChild(side);
+    const side = el("div", "wk-side"); const c = el("button", "wk-claude"); c.innerHTML = MIC; c.appendChild(el("span", "", "Claude")); c.addEventListener("click", () => send("claude"));
+    side.append(c, k, g); dock.appendChild(side);
   }
 
   // ── Fenster „WandKiosk“ ── Updates und die paar Dinge, für die man sonst die Einstellungen bräuchte
@@ -269,6 +271,9 @@
 .wk-pin svg{width:20px;height:20px}
 .wk-pin.on{background:var(--af-accent)!important;color:#1c1604!important}
 .wk-pin:active,.wk-gear:active{opacity:.6}
+.wk-claude{display:flex;align-items:center;gap:8px;padding:0 16px!important;margin:4px 0 6px;border-radius:12px}
+.wk-claude svg{width:20px;height:20px}
+.wk-claude:active{background:var(--af-accent)!important;color:#1c1604}
 .wk-side{display:flex;align-items:stretch;gap:6px}
 .wk-gear{display:flex;align-items:center;gap:8px;padding:0 12px!important;margin:4px 0 6px;border-radius:12px;color:var(--af-ink-2)!important}
 .wk-gear svg{width:24px;height:24px}
