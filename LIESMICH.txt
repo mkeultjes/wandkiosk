@@ -18,6 +18,8 @@ eingeschaltet lassen).
 Claude (ab 1.23 nur mit dem Haken "Entwickleroptionen" in den Einstellungen):
 ChatGPT (ab 1.24): Knopf in der Leiste öffnet chatgpt.com, ab 1.25 direkt als Sprachgespräch. Einmal anmelden, dann
 dann startet das Gespräch von selbst und nur das Sprachsymbol ist zu sehen ("Chat" zeigt die normale Ansicht). "Zurück" schließt das Fenster.
+Ab 1.26 stehen Claude und ChatGPT nach der ersten Benutzung unsichtbar vorgeladen bereit (ohne Mikrofon),
+damit das Gespräch beim Antippen schneller beginnt. Bei wenig freiem Arbeitsspeicher entfällt das.
 Claude (ab 1.9): Knopf in der Leiste öffnet claude.ai. Einmal anmelden, dann im Chat das
 Wellen-Symbol antippen und sprechen. Das Mikrofon ist nur für claude.ai und nur bei
 geöffnetem Fenster frei. Windows: Einstellungen > Datenschutz > Mikrofon > Desktop-Apps erlauben.

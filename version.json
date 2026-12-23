@@ -1,9 +1,9 @@
 {
- "version": "1.25",
- "file": "WandKiosk-1.25.exe",
- "sha256": "541ff456ffb6421b33ddea12de5faeb815099bac0ac472be418a58db5898f988",
+ "version": "1.26",
+ "file": "WandKiosk-1.26.exe",
+ "sha256": "8b25dbf80a0c9b1ec88a87bb2c379587d301bb6be8505122b1a4d52660d9688e",
  "notes": [
-  "ChatGPT startet direkt als Sprachgespräch"
+  "Claude und ChatGPT sind vorgeladen und hören schneller zu"
  ],
  "ui": {
   "version": "1.24.8",

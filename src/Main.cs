@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.25.0.0")]
+[assembly: AssemblyVersion("1.26.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -138,13 +138,14 @@ namespace WandKiosk {
         if ((DateTime.Now - readAt).TotalMinutes >= readMinutes) CloseArticle();
       };
       idle.Tick += (s, e) => { if (cfg.Motion && camReady && cfg.OffMinutes > 0 && screenOn && !dialogOpen && (DateTime.Now - lastActive).TotalMinutes >= cfg.OffMinutes) SetScreen(false); };
+      idle.Tick += (s, e) => Prepare();
       idle.Start();
       updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; lastLook = DateTime.MinValue.AddDays(1); offer = null; offerUi = null; UpdateNow(false); } else if ((DateTime.Now - lastLook).TotalSeconds >= 55) LookQuietly();
         // Tagsüber: Gefundenes installieren, sobald niemand das Gerät benutzt; nach einem Fehlschlag erst in einer Stunde wieder
         else if (cfg.AutoUpdate && ready && !updating && NewVersion != "" && reader == null && !dialogOpen && (!screenOn || (DateTime.Now - lastActive).TotalMinutes >= 1) && (NewVersion != tried || (DateTime.Now - lastTry).TotalHours >= 1)) { lastTry = DateTime.Now; tried = NewVersion; UpdateNow(false); } };
       updates.Start();
       SystemEvents.DisplaySettingsChanged += (s, e) => UI(() => Bounds = Screen.PrimaryScreen.Bounds);
-      SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) UI(() => { KeepAwake(); SetScreen(true); Home(); }); };
+      SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) UI(() => { DropSpare(); KeepAwake(); SetScreen(true); Home(); }); };
     }
 
     void UI(Action a) { if (IsHandleCreated && !IsDisposed) BeginInvoke(a); }
@@ -234,7 +235,7 @@ namespace WandKiosk {
         var r = offer; int shown = -1;
         var f = await Task.Run(() => Program.NewUpdater().Download(r, p => { if (p == shown) return; shown = p; UI(() => { if (!updating || leaving) return; SetState("loading", p); if (pills) Tell("Version " + v + " wird geladen", p, 0); }); }));
         if (dialogOpen) { pill.Hush(); SetState("available"); return; }
-        CloseArticle(); pillSeq++; pill.Hush(); leaving = true; SetState("done");
+        CloseArticle(); DropSpare(); pillSeq++; pill.Hush(); leaving = true; SetState("done");
         await Task.Delay(400);
         var last = await LastImage();
         Config.Log("Update auf " + v + " wird installiert");
@@ -249,7 +250,7 @@ namespace WandKiosk {
     async Task ChangeUi(UiRelease u) {
       var up = Program.NewUpdater(); bool worked = ready;
       await Task.Run(() => up.InstallUi(u));
-      CloseArticle(); pillSeq++; pill.Hush(); SetState("done");
+      CloseArticle(); DropSpare(); pillSeq++; pill.Hush(); SetState("done");
       await Task.Delay(400);
       var last = await LastImage(); Curtain cover = null;
       if (last != null) cover = Curtain.Show(Bounds, last, "Version " + u.version + " wird eingerichtet …");
@@ -392,11 +393,58 @@ namespace WandKiosk {
 
     // ── Artikel lesen ── eigener Browser über der Anzeige, ohne Zugriff auf die Funktionen von WandKiosk
     const string Claude = "https://claude.ai", Gpt = "https://chatgpt.com";
-    async void OpenArticle(string url, string source, bool talk) {
+    // ── Vorladen ── Ein Sprachchat braucht Sekunden zum Laden. Deshalb steht er unsichtbar hinter der Anzeige bereit,
+    // ohne Mikrofon, und beginnt erst beim Antippen zu sprechen. Nur Dienste, bei denen schon jemand war.
+    class Spare { public Panel Box; public WebView2 View; public bool Loaded; public DateTime At = DateTime.Now; }
+    readonly Dictionary<string, Spare> spare = new Dictionary<string, Spare>();
+    DateTime spareNext = DateTime.MinValue; string lastTalk = "ChatGPT"; bool preparing, tight;
+    static ulong FreeMb() { var m = new MemStatus(); return GlobalMemoryStatusEx(m) ? m.avail >> 20 : 0; }
+    void DropSpare(string source) {
+      Spare x; if (!spare.TryGetValue(source, out x)) return;
+      spare.Remove(source); Controls.Remove(x.Box); x.Box.Dispose();
+    }
+    void DropSpare() { foreach (var k in new List<string>(spare.Keys)) DropSpare(k); spareNext = DateTime.Now.AddSeconds(10); }
+    async void Prepare() {
+      if (preparing || env == null || web == null || web.CoreWebView2 == null || !ready || updating || leaving || dialogOpen || reader != null || !screenOn || DateTime.Now < spareNext) return;
+      preparing = true;
+      try {
+        foreach (var k in new List<string>(spare.Keys)) {
+          var age = (DateTime.Now - spare[k].At).TotalMinutes;
+          // Veraltet, hängengeblieben oder nicht mehr gewünscht
+          if (age > 180 || (!spare[k].Loaded && age > 2) || (k == "Claude" && !cfg.Developer)) DropSpare(k);
+          else if (!spare[k].Loaded) return; // eins nach dem anderen
+        }
+        var free = FreeMb();
+        if (free < 300 && spare.Count > 0) { Config.Log("Vorladen: Speicher knapp"); DropSpare(); spareNext = DateTime.Now.AddMinutes(10); return; }
+        foreach (var k in lastTalk == "Claude" ? new[] { "Claude", "ChatGPT" } : new[] { "ChatGPT", "Claude" }) {
+          if (spare.ContainsKey(k) || (k == "Claude" && !cfg.Developer)) continue;
+          if (free < 700) { if (!tight) Config.Log("Vorladen: nur " + free + " MB Speicher frei"); tight = true; break; }
+          var url = k == "Claude" ? Claude + "/new" : Gpt + "/";
+          if ((await web.CoreWebView2.CookieManager.GetCookiesAsync(url)).Count == 0) continue;
+          if (reader != null || updating || leaving || dialogOpen) return;
+          Config.Log("Vorladen: " + k + ", " + free + " MB Speicher frei"); tight = false; OpenArticle(url, k, true, true); return;
+        }
+        spareNext = DateTime.Now.AddMinutes(1);
+      } catch (Exception x) { Config.Log("Vorladen: " + x.Message); spareNext = DateTime.Now.AddMinutes(5); }
+      finally { preparing = false; }
+    }
+    static void Wake(WebView2 w) { if (w.CoreWebView2 != null) w.CoreWebView2.PostWebMessageAsJson("{\"offen\":true}"); }
+    async void OpenArticle(string url, string source, bool talk, bool ahead = false) {
       if (reader != null || env == null || dialogOpen) return;
-      lastActive = readAt = DateTime.Now; readMinutes = talk ? 10 : 5;
+      if (!ahead) { lastActive = readAt = DateTime.Now; readMinutes = talk ? 10 : 5; }
+      Spare had;
+      if (talk && !ahead) {
+        lastTalk = source;
+        if (spare.TryGetValue(source, out had)) {
+          spare.Remove(source); reader = had.Box; had.View.Visible = true; had.Box.BringToFront();
+          if (black.Visible) black.BringToFront();
+          Config.Log(source + ": vorgeladen geöffnet");
+          if (had.View.CoreWebView2 != null) { page = had.View; page.CoreWebView2.IsMuted = false; TellPresent(); Wake(page); }
+          return;
+        }
+      }
       var home = Origin(url); // bei einem Sprachchat: nur diese Seite bekommt das Mikrofon
-      var box = reader = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(12, 32, 43) };
+      var box = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(12, 32, 43) };
       var bar = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Color.FromArgb(12, 32, 43) };
       var info = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(244, 247, 248), Font = new Font("Segoe UI", 14f), TextAlign = ContentAlignment.MiddleCenter, Text = "Wird geladen …" };
       Func<string, DockStyle, Color, Color, Button> btn = (t, d, b, f) => {
@@ -420,12 +468,16 @@ namespace WandKiosk {
         again.Width = 96; again.Font = new Font("Segoe MDL2 Assets", 20f); again.AccessibleName = "Neu laden"; bar.Controls.Add(again);
       }
       var w = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
-      box.Controls.Add(w); box.Controls.Add(bar); Controls.Add(box); box.BringToFront();
-      if (black.Visible) black.BringToFront();
+      box.Controls.Add(w); box.Controls.Add(bar); Controls.Add(box);
+      Spare mine = null;
+      if (ahead) { spare[source] = mine = new Spare { Box = box, View = w }; box.SendToBack(); }
+      else { reader = box; box.BringToFront(); if (black.Visible) black.BringToFront(); }
+      Func<bool> waiting = () => { Spare x; return mine != null && spare.TryGetValue(source, out x) && x == mine; };
+      Func<bool> open = () => reader == box;
       try {
         await w.EnsureCoreWebView2Async(env);
-        if (reader != box) return;
-        page = w;
+        if (!open() && !waiting()) return;
+        if (open()) page = w;
         var c = w.CoreWebView2; var o = c.Settings;
         o.AreDefaultContextMenusEnabled = false; o.AreDevToolsEnabled = false; o.IsStatusBarEnabled = false; o.AreHostObjectsAllowed = false;
         o.AreDefaultScriptDialogsEnabled = false; o.IsPasswordAutosaveEnabled = false; o.IsGeneralAutofillEnabled = false;
@@ -433,12 +485,12 @@ namespace WandKiosk {
         w.ZoomFactor = talk ? 1.1 : 1.25;
         sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "\uE74F" : "\uE767"; sound.AccessibleName = c.IsMuted ? "Ton an" : "Ton aus"; };
         // Mikrofon nur für Claude, und nur solange dieses Fenster offen ist
-        c.PermissionRequested += (s, e) => e.State = talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == home ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+        c.PermissionRequested += (s, e) => { if (!open()) e.SavesInProfile = false; e.State = open() && talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == home ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny; };
         c.DownloadStarting += (s, e) => e.Cancel = true;
         // Ein Anmeldefenster braucht die Verbindung zur Seite, die es geöffnet hat. Im selben Fenster bliebe es weiß.
         c.NewWindowRequested += async (s, e) => {
           e.Handled = true;
-          if (!e.IsUserInitiated) return;
+          if (!e.IsUserInitiated || !open()) return;
           if (!talk) { if (IsWeb(e.Uri)) c.Navigate(e.Uri); return; }
           var wait = e.GetDeferral();
           try {
@@ -462,12 +514,20 @@ namespace WandKiosk {
         if (again != null) again.Click += (s, e) => { closePopup(); c.Navigate(url); };
         // Nur Webseiten, und nie zurück in Home Assistant
         c.NavigationStarting += (s, e) => { if (!IsWeb(e.Uri) || Origin(e.Uri) == Origin(cfg.Url)) e.Cancel = true; };
-        c.NavigationCompleted += (s, e) => { if (talk) TellPresent();
+        c.DOMContentLoaded += (s, e) => { if (ahead && open()) Wake(w); };
+        c.NavigationCompleted += (s, e) => {
+          if (talk && open()) { TellPresent(); if (ahead) Wake(w); }
+          if (waiting()) {
+            if (!e.IsSuccess) { UI(() => { if (waiting()) { DropSpare(source); spareNext = DateTime.Now.AddMinutes(2); } }); return; }
+            // Erst fertig aufbauen lassen, dann ausblenden: spart Rechenzeit, bis jemand tippt
+            Later(async () => { await Task.Delay(8000); if (waiting()) { mine.Loaded = true; w.Visible = false; } });
+          }
           if (talk) Config.Log(source + ": " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
           if (e.IsSuccess) info.Text = talk && Origin(c.Source) != home ? Origin(c.Source) : source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? source + " ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
-        c.ProcessFailed += (s, e) => UI(CloseArticle);
+        c.ProcessFailed += (s, e) => UI(() => { if (open()) CloseArticle(); else if (waiting()) { DropSpare(source); spareNext = DateTime.Now.AddMinutes(5); } });
         // Nachrichten aus der Seite: Es liest noch jemand, oder der Sprachchat soll jetzt zuhören
         c.WebMessageReceived += async (s, e) => {
+          if (!open()) return; // eine wartende Seite zählt nicht als Benutzung
           lastActive = readAt = DateTime.Now;
           if (!talk || Origin(c.Source) != home) return;
           var msg = e.TryGetWebMessageAsString() ?? "";
@@ -483,14 +543,14 @@ namespace WandKiosk {
           }
           catch (Exception x) { Config.Log("Zuhören: " + x.Message); }
         };
-        await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js").Replace("__TALK__", talk ? "true" : "false"));
-        if (reader == box) c.Navigate(url);
-      } catch (Exception x) { Config.Log("Artikel: " + x.Message); if (reader == box) CloseArticle(); }
+        await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js").Replace("__TALK__", talk ? "true" : "false").Replace("__WARM__", ahead ? "true" : "false"));
+        if (open() || waiting()) c.Navigate(url);
+      } catch (Exception x) { Config.Log("Artikel: " + x.Message); if (open()) CloseArticle(); else if (waiting()) { DropSpare(source); spareNext = DateTime.Now.AddMinutes(5); } }
     }
     void CloseArticle() {
       if (reader == null) return;
       var box = reader; reader = null; page = null;
-      Controls.Remove(box); box.Dispose();
+      Controls.Remove(box); box.Dispose(); spareNext = DateTime.Now.AddSeconds(2);
       lastActive = DateTime.Now;
       if (web != null && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson("{\"articleClosed\":true}");
     }
