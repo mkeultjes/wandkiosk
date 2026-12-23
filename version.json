@@ -6,12 +6,12 @@
   "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
-  "version": "1.24.6",
-  "file": "ui-1.24.6.json",
-  "sha256": "757e1c11945611f7ce7c34aa1002ab6dd2f80fcccaacf7e7ccd6a266568db31a",
+  "version": "1.24.7",
+  "file": "ui-1.24.7.json",
+  "sha256": "ebfbdbf0f1d8bf30c0b81d84ca3ad197b3f00af1c9b1a83d1414570f6ed81ad8",
   "min": "1.24",
   "notes": [
-   "Claude, ChatGPT, Hier bleiben und Zahnrad wieder sichtbar"
+   "Listen-Seite holt iPhone-Erinnerungen jede Minute"
   ]
  }
 }

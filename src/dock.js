@@ -59,10 +59,21 @@
     // Nur ein neuer, frischer Druck zählt – nicht der Stand von vor dem Laden der Seite
     if (before !== undefined && before !== pressed && Math.abs(Date.now() - Date.parse(pressed)) < 300e3) send("update", "install");
   }
+  // iCloud-Listen holt Home Assistant nur alle 5 Minuten: solange „Listen“ zu sehen ist, jede Minute nachfragen
+  let asked = 0;
+  function freshen() {
+    const p = current();
+    if (!p || p.id !== "h_listen" || !d.hass || Date.now() - asked < 60e3) return;
+    const ids = (p.widgets || []).filter((w) => w.type === "todo" && w.options && w.options.entity).map((w) => w.options.entity);
+    if (!ids.length) return;
+    asked = Date.now();
+    d.hass.callService("homeassistant", "update_entity", { entity_id: ids }).catch(() => {});
+  }
   function tidy() {
     if (!d || !d.isConnected) { const x = find(document, "AF-DISPLAY"); if (!x || !x.shadowRoot || !x.display) return; attach(x); }
     const stage = root.querySelector(".stage"); if (!stage) return;
     remote();
+    freshen();
     if (!dock || dock.parentNode !== stage) { dock = el("div", "wk-dock"); dock.addEventListener("click", (e) => e.stopPropagation()); stage.appendChild(dock); }
     if (sheet && sheet.parentNode !== stage) stage.appendChild(sheet);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot) for (const t of p.shadowRoot.querySelectorAll("af-todo")) plus(t);
