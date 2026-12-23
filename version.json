@@ -1,9 +1,10 @@
 {
- "version": "1.18",
- "file": "WandKiosk-1.18.exe",
- "sha256": "0d4eae4a5bff177e80898ff16c0797a5dc1328b72c59dfdcf3d2d489b9a4080f",
+ "version": "1.19",
+ "file": "WandKiosk-1.19.exe",
+ "sha256": "c82fab90870a7f92db3ba5202118e137c1c7b0075f24b4ab0af71ea6238f834c",
  "notes": [
-    "Claude: Neu laden ist jetzt ein Symbol"
+    "Claude: Neu laden ist jetzt ein Symbol",
+    "Neue Updates werden sofort gefunden"
   ],
  "ui": {
   "version": "1.11.1",

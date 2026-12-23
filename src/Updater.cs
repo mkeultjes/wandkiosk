@@ -27,7 +27,19 @@ namespace WandKiosk {
     /// <summary>Neuere Version oder null. Eine Version, die hier schon gescheitert ist, wird übersprungen.</summary>
     public Release Check() { return Check(Fetch()); }
     public Release Check(Release r) { return IsNewer(r) ? r : null; }
+    // Unter ".../main/" hält GitHub alte Dateien bis zu fünf Minuten vor. Deshalb erst den neuesten Commit erfragen
+    // (diese Liste wird nicht zwischengespeichert) und dann genau dessen Dateien laden.
+    const string Refs = "https://github.com/mkeultjes/wandkiosk.git/info/refs?service=git-upload-pack";
+    static volatile string pinned;
+    void Pin() {
+      if (source != Source) return;
+      try {
+        var m = Regex.Match(System.Text.Encoding.UTF8.GetString(Load(Refs, 1000000, null)), @"([0-9a-f]{40}) refs/heads/main\n");
+        pinned = m.Success ? Source.Replace("/main/", "/" + m.Groups[1].Value + "/") : null;
+      } catch (Exception) { pinned = null; }
+    }
     public Release Fetch() {
+      Pin();
       var r = new JavaScriptSerializer().Deserialize<Release>(System.Text.Encoding.UTF8.GetString(Get("version.json?t=" + DateTime.UtcNow.Ticks, 10000)));
       Version v;
       if (r == null || !Version.TryParse(r.version, out v)) throw new InvalidDataException("version.json ist ungültig");
@@ -82,7 +94,10 @@ namespace WandKiosk {
     }
 
     byte[] Get(string file, int max, Action<int> progress = null) {
-      var q = (HttpWebRequest)WebRequest.Create(source + file); q.Timeout = 20000; q.ReadWriteTimeout = 20000; q.UserAgent = "WandKiosk/" + current;
+      return Load((source == Source && pinned != null ? pinned : source) + file, max, progress);
+    }
+    byte[] Load(string url, int max, Action<int> progress) {
+      var q = (HttpWebRequest)WebRequest.Create(url); q.Timeout = 20000; q.ReadWriteTimeout = 20000; q.UserAgent = "WandKiosk/" + current;
       using (var a = q.GetResponse()) using (var s = a.GetResponseStream()) using (var m = new MemoryStream()) {
         var b = new byte[65536]; int n;
         while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > max) throw new InvalidDataException("Datei zu groß"); if (progress != null && a.ContentLength > 0) progress((int)Math.Min(100, m.Length * 100 / a.ContentLength)); }
