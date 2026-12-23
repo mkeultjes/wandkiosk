@@ -12,7 +12,7 @@ namespace WandKiosk {
     public int Brightness = 180;      // 0–255 wie bei Fully
     public bool Autostart = true;
     public bool Motion = false;       // Kamera weckt den Bildschirm
-    public bool AutoUpdate = true;    // nachts zwischen 3 und 5 Uhr
+    public bool AutoUpdate = true;    // sobald das Gerät 3 Minuten nicht benutzt wird, spätestens nachts
     public int OffMinutes = 5;        // ohne Bewegung aus; 0 = nie
 
     public static string Dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "WandKiosk");

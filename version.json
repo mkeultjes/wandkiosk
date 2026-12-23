@@ -1,10 +1,10 @@
 {
- "version": "1.10",
- "file": "WandKiosk-1.10.exe",
- "sha256": "e7fde84857f52c5d9441044cbb582517ec24c99cfa0b47fabcb14657a6ee5675",
+ "version": "1.11",
+ "file": "WandKiosk-1.11.exe",
+ "sha256": "a900c009af6e698db6588d9b5bdbffff7477c59d61c128b3933e532cac6750dc",
  "notes": [
-  "Claude: Anmeldefenster öffnet sich jetzt richtig, statt weiß zu bleiben",
-  "Neuer Knopf „Neu laden“ im Claude-Fenster"
+  "Updates spielen sich auch tagsüber von selbst ein, wenn niemand das Gerät benutzt",
+  "Claude-Ansicht ohne Datum und Uhrzeit"
  ],
  "ui": {
   "version": "1.10.2",

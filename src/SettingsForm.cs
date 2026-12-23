@@ -17,7 +17,7 @@ namespace WandKiosk {
       pw = Field(t, "Passwort für Home Assistant (Fully-Integration)", c.Password);
       auto = new CheckBox { Text = "Mit Windows starten", Checked = c.Autostart, AutoSize = true, Margin = new Padding(3, 12, 3, 3) };
       t.Controls.Add(auto);
-      update = new CheckBox { Text = "Updates nachts automatisch installieren (Version " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + ")", Checked = c.AutoUpdate, AutoSize = true, Margin = new Padding(3, 10, 3, 3) };
+      update = new CheckBox { Text = "Updates automatisch installieren (Version " + System.Reflection.Assembly.GetExecutingAssembly().GetName().Version.ToString(2) + ")", Checked = c.AutoUpdate, AutoSize = true, Margin = new Padding(3, 10, 3, 3) };
       t.Controls.Add(update);
       motion = new CheckBox { Text = "Kamera: Bewegung weckt den Bildschirm", Checked = c.Motion, AutoSize = true, Margin = new Padding(3, 10, 3, 3) };
       t.Controls.Add(motion);

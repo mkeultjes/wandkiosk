@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.10.0.0")]
+[assembly: AssemblyVersion("1.11.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -106,9 +106,9 @@ namespace WandKiosk {
     readonly Label offlineText = new Label { ForeColor = Color.White, Font = new Font("Segoe UI", 18f), Dock = DockStyle.Fill, TextAlign = ContentAlignment.MiddleCenter };
     readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer { Interval = 10000 };
     readonly System.Windows.Forms.Timer idle = new System.Windows.Forms.Timer { Interval = 5000 };
-    readonly System.Windows.Forms.Timer updates = new System.Windows.Forms.Timer { Interval = 30 * 60000 };
+    readonly System.Windows.Forms.Timer updates = new System.Windows.Forms.Timer { Interval = 60000 };
     readonly Pill pill = new Pill(); int pillSeq; bool leaving;
-    bool updating; DateTime lastCheck = DateTime.MinValue;
+    bool updating; DateTime lastCheck = DateTime.MinValue, lastTry = DateTime.MinValue;
     const string CamHost = "kamera.wandkiosk"; WebView2 cam; CoreWebView2Environment env; volatile bool camReady;
     DateTime lastActive = DateTime.Now, screenChanged = DateTime.MinValue;
     Panel reader; WebView2 page; DateTime readAt; int readMinutes = 5;
@@ -138,7 +138,9 @@ namespace WandKiosk {
       };
       idle.Tick += (s, e) => { if (cfg.Motion && camReady && cfg.OffMinutes > 0 && screenOn && !dialogOpen && (DateTime.Now - lastActive).TotalMinutes >= cfg.OffMinutes) SetScreen(false); };
       idle.Start();
-      updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; lastLook = DateTime.MinValue.AddDays(1); offer = null; offerUi = null; UpdateNow(false); } else if ((DateTime.Now - lastLook).TotalHours > 6) LookQuietly(); };
+      updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; lastLook = DateTime.MinValue.AddDays(1); offer = null; offerUi = null; UpdateNow(false); } else if ((DateTime.Now - lastLook).TotalMinutes >= 15) LookQuietly();
+        // Tagsüber: Gefundenes installieren, sobald niemand das Gerät benutzt; nach einem Fehlschlag erst in einer Stunde wieder
+        else if (cfg.AutoUpdate && ready && !updating && NewVersion != "" && reader == null && !dialogOpen && (!screenOn || (DateTime.Now - lastActive).TotalMinutes >= 3) && (DateTime.Now - lastTry).TotalHours >= 1) { lastTry = DateTime.Now; UpdateNow(false); } };
       updates.Start();
       SystemEvents.DisplaySettingsChanged += (s, e) => UI(() => Bounds = Screen.PrimaryScreen.Bounds);
       SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) UI(() => { KeepAwake(); SetScreen(true); Home(); }); };
