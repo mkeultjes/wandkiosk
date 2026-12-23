@@ -1,4 +1,4 @@
-WandKiosk 1.6 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
+WandKiosk 1.7 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
 
 EINRICHTEN
 1. S-Modus abschalten (Microsoft Store, nicht umkehrbar).
@@ -16,6 +16,9 @@ BEDIENEN
 Blättern: mit dem Finger nach links oder rechts wischen (Pfeile in Ambiframe
 eingeschaltet lassen).
 Einstellungen: fünfmal schnell in die Ecke oben links tippen, oder Strg+Alt+K.
+Leiste unten (ab 1.7): Seite antippen = direkt dorthin. Nach jeder Berührung bleibt die
+Seite 3 Minuten stehen, mit "Hier bleiben" bis zum nächsten Antippen.
+Listen (ab 1.7): "+" öffnet die Liste zum Hinzufügen, Ändern, Abhaken und Löschen.
 Nachrichten lesen (ab 1.5): Meldung in Ambiframe antippen. "Zurück" schließt den
 Artikel, nach 5 Minuten ohne Berührung geschieht das von selbst.
 Bildschirm aus = schwarz und Helligkeit 0. Antippen weckt ihn.
