@@ -1,9 +1,9 @@
 {
- "version": "1.24",
- "file": "WandKiosk-1.24.exe",
- "sha256": "4bb5db4a6861ac3e278c079dc7b4031f2387edccaee5c9fdd493101d0165ffdb",
+ "version": "1.25",
+ "file": "WandKiosk-1.25.exe",
+ "sha256": "541ff456ffb6421b33ddea12de5faeb815099bac0ac472be418a58db5898f988",
  "notes": [
-  "Neuer Knopf „ChatGPT“ mit Sprachchat"
+  "ChatGPT startet direkt als Sprachgespräch"
  ],
  "ui": {
   "version": "1.24.8",
