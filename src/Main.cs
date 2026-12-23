@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.3.0.0")]
+[assembly: AssemblyVersion("1.4.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -167,7 +167,7 @@ namespace WandKiosk {
     }
 
     async Task StartWeb() {
-      var opt = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding");
+      var opt = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --overscroll-history-navigation=0 --disable-pinch --disable-features=ElasticOverscroll");
       env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Config.Dir, "browser"), opt);
       web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
       Controls.Add(web); web.SendToBack();

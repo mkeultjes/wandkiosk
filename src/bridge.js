@@ -34,6 +34,13 @@
     const own = path.some((el) => el.classList && KEEP.some((c) => el.classList.contains(c)) || el.tagName === "INPUT");
     from = e.touches.length > 1 || own ? null : { x: t.clientX, y: t.clientY, at: Date.now(), path };
   }, { capture: true, passive: true });
+  // Waagerecht wischen gehört uns: sonst zieht der Browser die ganze Seite mit („Gummiband“) und lässt sie verschoben stehen
+  window.addEventListener("touchmove", (e) => {
+    if (!from || e.touches.length > 1) return;
+    const dx = Math.abs(e.touches[0].clientX - from.x), dy = Math.abs(e.touches[0].clientY - from.y);
+    if (from.side === undefined && dx + dy > 3) from.side = dx > dy;
+    if (from.side && e.cancelable) e.preventDefault();
+  }, { capture: true, passive: false });
   window.addEventListener("touchcancel", () => { from = null; }, true);
   window.addEventListener("touchend", (e) => {
     const f = from; from = null;
