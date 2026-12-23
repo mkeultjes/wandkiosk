@@ -78,4 +78,13 @@
     send("article", { url: item.link, source: item.source || "" });
   }
   send("hello");
+  // Bereit, sobald Ambiframe eine Seite zeigt (nach einem Update geht dann der Vorhang auf)
+  const find = (n, tag) => {
+    for (const c of n.children || []) { if (c.tagName === tag) return c; const f = (c.shadowRoot && find(c.shadowRoot, tag)) || find(c, tag); if (f) return f; }
+  };
+  const look = setInterval(() => {
+    const d = find(document, "AF-DISPLAY");
+    if (!d || !d.shadowRoot || !d.shadowRoot.querySelector("af-page")) return;
+    clearInterval(look); setTimeout(() => send("ready"), 1500);
+  }, 400);
 })();

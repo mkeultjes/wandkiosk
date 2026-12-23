@@ -1,4 +1,4 @@
-WandKiosk 1.5 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
+WandKiosk 1.6 – Ambiframe im Vollbild unter Windows 10/11 (64 Bit)
 
 EINRICHTEN
 1. S-Modus abschalten (Microsoft Store, nicht umkehrbar).
@@ -29,7 +29,7 @@ Kamerabild ist nur mit dem Passwort über Home Assistant abrufbar.
 
 AKTUALISIEREN (ab 1.3 automatisch)
 Zwischen 3 und 5 Uhr sucht WandKiosk auf GitHub (mkeultjes/wandkiosk) nach einer
-neuen Version und installiert sie. Startet sie nicht richtig, kommt die alte
+neuen Version und installiert sie. Dabei bleibt das letzte Bild stehen (ab 1.6). Startet sie nicht richtig, kommt die alte
 zurück. Sofort: Einstellungen > "Update suchen". Abschalten: Haken entfernen.
 Von Hand: "Zu Windows", WandKiosk.exe ersetzen, neu starten.
 

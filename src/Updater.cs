@@ -18,6 +18,7 @@ namespace WandKiosk {
     public Updater(string source, string dir, Version current) { this.source = source; this.dir = dir; this.current = current; }
 
     string BlockedFile { get { return Path.Combine(dir, "blocked.txt"); } }
+    public string ReadyFile { get { return Path.Combine(dir, "bereit.txt"); } }
     public string HealthyFile { get { return Path.Combine(dir, "healthy.txt"); } }
 
     /// <summary>Neuere Version oder null. Eine Version, die hier schon gescheitert ist, wird übersprungen.</summary>
@@ -31,19 +32,19 @@ namespace WandKiosk {
       return r;
     }
 
-    public string Download(Release r) {
-      var data = Get(r.file, MaxBytes);
+    public string Download(Release r, Action<int> progress = null) {
+      var data = Get(r.file, MaxBytes, progress);
       string hash; using (var h = SHA256.Create()) hash = BitConverter.ToString(h.ComputeHash(data)).Replace("-", "");
       if (!hash.Equals(r.sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Prüfsumme stimmt nicht");
       Directory.CreateDirectory(dir);
       var f = Path.Combine(dir, "neu.exe"); File.WriteAllBytes(f, data); return f;
     }
 
-    byte[] Get(string file, int max) {
+    byte[] Get(string file, int max, Action<int> progress = null) {
       var q = (HttpWebRequest)WebRequest.Create(source + file); q.Timeout = 20000; q.ReadWriteTimeout = 20000; q.UserAgent = "WandKiosk/" + current;
       using (var a = q.GetResponse()) using (var s = a.GetResponseStream()) using (var m = new MemoryStream()) {
         var b = new byte[65536]; int n;
-        while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > max) throw new InvalidDataException("Datei zu groß"); }
+        while ((n = s.Read(b, 0, b.Length)) > 0) { m.Write(b, 0, n); if (m.Length > max) throw new InvalidDataException("Datei zu groß"); if (progress != null && a.ContentLength > 0) progress((int)Math.Min(100, m.Length * 100 / a.ContentLength)); }
         return m.ToArray();
       }
     }
@@ -61,6 +62,13 @@ namespace WandKiosk {
       Directory.CreateDirectory(dir); File.WriteAllText(BlockedFile, version);
       for (int i = 0; ; i++) { try { if (File.Exists(exe)) File.Delete(exe); break; } catch (Exception) { if (i > 20) throw; Thread.Sleep(500); } }
       File.Move(Old(exe), exe);
+    }
+    // „Bereit“ = die Anzeige ist zu sehen, der Vorhang darf aufgehen. „Gesund“ = sie läuft auch nach einer Weile noch.
+    public void ClearReady() { if (File.Exists(ReadyFile)) File.Delete(ReadyFile); }
+    public void ReportReady() { Directory.CreateDirectory(dir); File.WriteAllText(ReadyFile, current.ToString()); }
+    public bool WaitReady(int seconds, Func<bool> alive) {
+      for (int i = 0; i < seconds * 10; i++) { if (File.Exists(ReadyFile)) return true; if (!alive()) return false; Thread.Sleep(100); }
+      return false;
     }
     public void ReportHealthy() { Directory.CreateDirectory(dir); File.WriteAllText(HealthyFile, current.ToString()); }
     public bool WaitHealthy(string version, int seconds, Func<bool> alive) {

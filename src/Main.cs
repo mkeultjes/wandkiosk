@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.5.0.0")]
+[assembly: AssemblyVersion("1.6.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -30,7 +30,7 @@ namespace WandKiosk {
 
     [STAThread]
     static void Main(string[] args) {
-      bool restart = args.Contains("--restart");
+      bool restart = args.Contains("--restart"); Dark = args.Contains("--dark"); Updated = args.Contains("--updated");
       mutex = new Mutex(false, "WandKiosk-Single");
       try { if (!mutex.WaitOne(restart ? 20000 : 0)) return; } catch (AbandonedMutexException) { }
       SetProcessDPIAware();
@@ -50,20 +50,31 @@ namespace WandKiosk {
     // ── Update ── die alte Version wartet, bis sich die neue als gesund meldet, und kehrt sonst zurück
     public static readonly Version Version = Assembly.GetExecutingAssembly().GetName().Version;
     static readonly string Exe = Application.ExecutablePath;
-    static string pending;
+    static string pending; static Curtain curtain; static bool wasDark;
+    public static bool Dark, Updated;
     public static Updater NewUpdater() { return new Updater(Updater.Source, Path.Combine(Config.Dir, "update"), Version); }
-    public static void InstallUpdate(string fresh, string version) { NewUpdater().Swap(Exe, fresh); pending = version; Application.Exit(); }
+    // Der Vorhang zeigt das letzte Bild weiter, während sich die alte Anzeige schließt und die neue startet
+    public static void InstallUpdate(Form kiosk, string fresh, string version, Image last, bool dark) {
+      wasDark = dark;
+      try { curtain = Curtain.Show(kiosk.Bounds, last, "Version " + version + " wird eingerichtet …"); } catch (Exception e) { Config.Log("Vorhang: " + e.Message); }
+      try { NewUpdater().Swap(Exe, fresh); } catch { if (curtain != null) curtain.Lift(); curtain = null; throw; }
+      pending = version; kiosk.Close();
+    }
+    static Process Launch(string extra) { NewUpdater().ClearReady(); return Process.Start(new ProcessStartInfo(Exe, "--restart" + (wasDark ? " --dark" : "") + extra) { UseShellExecute = false }); }
+    static void Open(Process p, int seconds) { if (curtain == null) return; NewUpdater().WaitReady(seconds, () => !p.HasExited); if (p.HasExited) return; curtain.Lift(); curtain = null; }
     static void FinishUpdate() {
       var u = NewUpdater(); Process p = null;
       try { mutex.ReleaseMutex(); } catch (ApplicationException) { }
       try {
-        p = Process.Start(new ProcessStartInfo(Exe, "--restart") { UseShellExecute = false });
+        p = Launch(" --updated");
+        Open(p, 45);
         if (u.WaitHealthy(pending, 120, () => !p.HasExited)) { Config.Log("Update auf " + pending + " erfolgreich"); return; }
       } catch (Exception e) { Config.Log("Update: " + e.Message); }
       Config.Log("Version " + pending + " startet nicht richtig, zurück auf " + Version);
+      if (curtain != null) curtain.Say("Zurück zur vorigen Version …");
       try { if (p != null && !p.HasExited) { p.Kill(); p.WaitForExit(5000); } } catch (Exception e) { Config.Log("Update: " + e.Message); }
       try { u.Rollback(Exe, pending); } catch (Exception e) { Config.Log("Rückkehr: " + e); return; }
-      Process.Start(new ProcessStartInfo(Exe, "--restart") { UseShellExecute = false });
+      Open(Launch(""), 45); Thread.Sleep(1500);
     }
     static string LibDir { get { return Path.Combine(Config.Dir, "lib-1"); } }
     static void Unpack() {
@@ -96,6 +107,7 @@ namespace WandKiosk {
     readonly System.Windows.Forms.Timer retry = new System.Windows.Forms.Timer { Interval = 10000 };
     readonly System.Windows.Forms.Timer idle = new System.Windows.Forms.Timer { Interval = 5000 };
     readonly System.Windows.Forms.Timer updates = new System.Windows.Forms.Timer { Interval = 30 * 60000 };
+    readonly Pill pill = new Pill(); int pillSeq; bool leaving;
     bool updating; DateTime lastCheck = DateTime.MinValue;
     const string CamHost = "kamera.wandkiosk"; WebView2 cam; CoreWebView2Environment env; volatile bool camReady;
     DateTime lastActive = DateTime.Now, screenChanged = DateTime.MinValue;
@@ -116,7 +128,7 @@ namespace WandKiosk {
       set.FlatAppearance.MouseDownBackColor = Color.DimGray; set.Click += (s, e) => ShowSettings(false);
       offline.Controls.Add(offlineText); offline.Controls.Add(set);
       black.MouseDown += (s, e) => SetScreen(true);
-      Controls.Add(black); Controls.Add(offline);
+      Controls.Add(black); Controls.Add(offline); Controls.Add(pill);
       retry.Tick += (s, e) => { retry.Stop(); Home(); };
       idle.Tick += (s, e) => { if (reader != null && (DateTime.Now - readAt).TotalMinutes >= 5) CloseArticle(); };
       idle.Tick += (s, e) => { if (cfg.Motion && camReady && cfg.OffMinutes > 0 && screenOn && !dialogOpen && (DateTime.Now - lastActive).TotalMinutes >= cfg.OffMinutes) SetScreen(false); };
@@ -142,7 +154,7 @@ namespace WandKiosk {
       if (cfg.Url == "" && !ShowSettings(true)) return;
       try { cfg.Save(); } catch (Exception x) { Config.Log("Speichern: " + x.Message); }
       Autostart(cfg.Autostart);
-      Backlight(cfg.Brightness);
+      if (Program.Dark) SetScreen(false); else Backlight(cfg.Brightness);
       try { api = new ApiServer(this, Port, Config.Log); api.Start(); }
       catch (Exception x) { Config.Log("Schnittstelle startet nicht: " + x.Message); }
       try { await StartWeb(); Healthy(); }
@@ -150,21 +162,43 @@ namespace WandKiosk {
       catch (Exception x) { Config.Log("WebView2: " + x); ShowOffline("Die Anzeige konnte nicht starten:\n" + x.Message, false); }
     }
 
-    async void Healthy() { await Task.Delay(15000); try { Program.NewUpdater().ReportHealthy(); } catch (Exception x) { Config.Log("Update: " + x.Message); } }
+    // Meldung unten in der Mitte, verschwindet nach ein paar Sekunden von selbst
+    async void Tell(string text, int percent, int seconds) {
+      if (!screenOn) return;
+      int n = ++pillSeq; pill.Say(text, percent);
+      if (seconds > 0) { await Task.Delay(seconds * 1000); if (n == pillSeq) pill.Hush(); }
+    }
+    bool ready;
+    void Ready() {
+      if (ready) return; ready = true;
+      try { Program.NewUpdater().ReportReady(); } catch (Exception x) { Config.Log("Update: " + x.Message); }
+      if (Program.Updated) Later(() => Tell("Auf Version " + Program.Version.ToString(2) + " aktualisiert", -2, 5));
+    }
+    async void Healthy() { await Task.Delay(15000); Ready(); try { Program.NewUpdater().ReportHealthy(); } catch (Exception x) { Config.Log("Update: " + x.Message); } }
     async void UpdateNow(bool ask) {
       if (updating) return;
       updating = true;
       try {
         var u = Program.NewUpdater();
+        if (ask) Tell("Suche nach Updates …", -1, 0);
         var r = await Task.Run(() => u.Check());
-        if (r == null) { if (ask) MessageBox.Show(this, "Du hast die neueste Version (" + Program.Version.ToString(2) + ").", "WandKiosk"); return; }
-        var f = await Task.Run(() => u.Download(r));
-        if (dialogOpen) return;
+        if (r == null) { if (ask) Tell("Version " + Program.Version.ToString(2) + " ist aktuell", -2, 4); return; }
+        var f = await Task.Run(() => u.Download(r, p => { if (ask) UI(() => { if (updating && !leaving) Tell("Version " + r.version + " wird geladen", p, 0); }); }));
+        if (dialogOpen) { pill.Hush(); return; }
+        CloseArticle(); pillSeq++; pill.Hush();
+        Image last = null;
+        if (screenOn) try {
+          last = new Bitmap(Width, Height); // schlimmstenfalls schwarz mit Meldung
+          var ms = new MemoryStream(); var shot = web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+          if (await Task.WhenAny(shot, Task.Delay(4000)) == shot) { await shot; last = Image.FromStream(ms); }
+        } catch (Exception x) { Config.Log("Vorhang: " + x.Message); }
+        leaving = true;
         Config.Log("Update auf " + r.version + " wird installiert");
-        Program.InstallUpdate(f, r.version);
+        Program.InstallUpdate(this, f, r.version, last, !screenOn);
       } catch (Exception x) {
+        leaving = false;
         Config.Log("Update: " + x.Message);
-        if (ask) MessageBox.Show(this, "Das Update hat nicht geklappt:\n" + x.Message, "WandKiosk");
+        if (ask) Tell("Update hat nicht geklappt, bitte später noch einmal", -2, 6);
       } finally { updating = false; }
     }
 
@@ -232,11 +266,12 @@ namespace WandKiosk {
     async Task InstallBridge() {
       var c = web.CoreWebView2; var j = new JavaScriptSerializer();
       if (scriptId != null) c.RemoveScriptToExecuteOnDocumentCreated(scriptId);
-      string js; using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream("bridge.js"))) js = r.ReadToEnd();
+      var js = Resource("bridge.js");
       js = js.Replace("__ORIGIN__", j.Serialize(Origin(cfg.Url))).Replace("__LEVEL__", cfg.Brightness.ToString())
              .Replace("__ID__", j.Serialize(cfg.DeviceId)).Replace("__NAME__", j.Serialize(cfg.Name));
       scriptId = await c.AddScriptToExecuteOnDocumentCreatedAsync(js);
     }
+    static string Resource(string n) { using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(n))) return r.ReadToEnd(); }
     static string Origin(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) ? u.GetLeftPart(UriPartial.Authority) : ""; }
     static bool IsWeb(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && (u.Scheme == "http" || u.Scheme == "https"); }
 
@@ -263,6 +298,7 @@ namespace WandKiosk {
       else if (cmd == "brightness") SetBrightness(Convert.ToInt32(m["value"]));
       else if (cmd == "touch") lastActive = DateTime.Now;
       else if (cmd == "hello") TellBrightness();
+      else if (cmd == "ready") Ready();
       else if (cmd == "article") {
         var v = m["value"] as Dictionary<string, object>;
         if (v != null && IsWeb(v["url"] as string)) UI(() => OpenArticle((string)v["url"], v["source"] as string));
@@ -281,7 +317,7 @@ namespace WandKiosk {
         x.FlatAppearance.BorderSize = 0; x.FlatAppearance.MouseDownBackColor = Color.White; return x;
       };
       var close = btn("‹  Zurück", DockStyle.Left, Color.FromArgb(255, 194, 71), Color.FromArgb(28, 22, 4));
-      var sound = btn("Ton an", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
+      var sound = btn("Ton aus", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
       close.Click += (s, e) => CloseArticle();
       bar.Controls.Add(info); bar.Controls.Add(close); bar.Controls.Add(sound);
       var w = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
@@ -294,7 +330,7 @@ namespace WandKiosk {
         o.AreDefaultContextMenusEnabled = false; o.AreDevToolsEnabled = false; o.IsStatusBarEnabled = false; o.AreHostObjectsAllowed = false;
         o.AreDefaultScriptDialogsEnabled = false; o.IsPasswordAutosaveEnabled = false; o.IsGeneralAutofillEnabled = false;
         o.IsPinchZoomEnabled = false; o.IsSwipeNavigationEnabled = false;
-        c.IsMuted = true; w.ZoomFactor = 1.25;
+        w.ZoomFactor = 1.25;
         sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "Ton an" : "Ton aus"; };
         c.PermissionRequested += (s, e) => e.State = CoreWebView2PermissionState.Deny;
         c.DownloadStarting += (s, e) => e.Cancel = true;
@@ -305,7 +341,7 @@ namespace WandKiosk {
         c.ProcessFailed += (s, e) => UI(CloseArticle);
         // Einzige Nachricht aus dem Artikel: Es liest noch jemand
         c.WebMessageReceived += (s, e) => { lastActive = readAt = DateTime.Now; };
-        await c.AddScriptToExecuteOnDocumentCreatedAsync("(()=>{let t=0;for(const k of ['pointerdown','touchmove','wheel'])window.addEventListener(k,()=>{if(Date.now()-t>5000){t=Date.now();window.chrome.webview.postMessage('lesen')}},{capture:true,passive:true})})()");
+        await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js"));
         if (reader == box) c.Navigate(url);
       } catch (Exception x) { Config.Log("Artikel: " + x.Message); if (reader == box) CloseArticle(); }
     }
@@ -375,7 +411,7 @@ namespace WandKiosk {
     }
     protected override void OnFormClosed(FormClosedEventArgs e) {
       if (api != null) api.Stop();
-      if (!screenOn) Backlight(cfg.Brightness);
+      if (!screenOn && !leaving) Backlight(cfg.Brightness);
       SetThreadExecutionState(0x80000000u); base.OnFormClosed(e);
     }
 
