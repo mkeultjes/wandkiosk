@@ -6,11 +6,12 @@
   "Gesichtserkennung läuft jetzt selbst auf dem Gerät"
  ],
  "ui": {
-  "version": "1.22.1",
-  "file": "ui-1.22.1.json",
-  "sha256": "7f97f99cc7f8b588bb14ed75aed6cfd4ed328e68d2be7be60f4b0cffc53c559a",
+  "version": "1.22.2",
+  "file": "ui-1.22.2.json",
+  "sha256": "0c5f950956137be87ea752418258b51a8529ae08b572defc5224e06cae1d85ae",
   "min": "1.22",
   "notes": [
+   "Neuer Kalender auf der Seite „Woche“: Woche, Monat, Tagesdetails, Farben je Kalender",
    "Stummschalten: Anzeige auch während Claude arbeitet, genaueres Protokoll"
   ]
  }
