@@ -251,7 +251,7 @@
       cover.classList.toggle("busy", !!startedAt || !known);
       const sec = workAt ? Math.round((now - workAt) / 1000) : 0;
       const long = sec < 60 ? sec + " Sek." : Math.floor(sec / 60) + " Min. " + (sec % 60) + " Sek.";
-      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : hide ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live && !here ? "Mikrofon aus – ich sehe dich nicht" : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
+      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : live && !here ? "Mikrofon aus – ich sehe dich nicht" : hide ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
       tip.textContent = live ? "„Ich bin fertig“ sagen oder tippen beendet" : "";
     }
     tick(); unveil(); setInterval(tick, 400);
@@ -262,17 +262,28 @@
     const get = md.getUserMedia.bind(md), note = (t) => window.chrome.webview.postMessage("mikro " + t);
     // Sieht die Kamera niemanden, werden nur die Tonspuren dieses Mikrofons stumm – das Gespräch läuft weiter
     const tracks = new Set(), muted = new Set();
+    let told = "";
     const apply = () => {
       for (const t of tracks) {
         if (t.readyState === "ended") { tracks.delete(t); muted.delete(t); }
         else if (!here && t.enabled) { t.enabled = false; muted.add(t); }
         else if (here && muted.delete(t)) t.enabled = true;
       }
+      // Fürs Protokoll: wie viele Tonspuren wirklich stumm sind
+      const state = (here ? "an" : "stumm") + ", " + [...tracks].filter((t) => !t.enabled).length + " von " + tracks.size + " Tonspuren aus";
+      if (tracks.size && state !== told) { told = state; note(state); }
     };
     const clone = MediaStreamTrack.prototype.clone;
     MediaStreamTrack.prototype.clone = function () {
       const c = clone.call(this);
       if (tracks.has(this)) { tracks.add(c); if (muted.has(this)) muted.add(c); }
+      return c;
+    };
+    // Auch die Kopie eines ganzen Tonstroms muss mit verstummen
+    const copy = MediaStream.prototype.clone;
+    MediaStream.prototype.clone = function () {
+      const c = copy.call(this), from = this.getAudioTracks(), to = c.getAudioTracks();
+      from.forEach((t, i) => { if (tracks.has(t) && to[i]) { tracks.add(to[i]); if (muted.has(t)) muted.add(to[i]); } });
       return c;
     };
     window.chrome.webview.addEventListener("message", (e) => { if (e.data && typeof e.data.anwesend === "boolean") { here = e.data.anwesend; apply(); } });

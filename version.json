@@ -6,12 +6,12 @@
   "Gesichtserkennung läuft jetzt selbst auf dem Gerät"
  ],
  "ui": {
-  "version": "1.20.4",
-  "file": "ui-1.20.4.json",
-  "sha256": "2a7c9d138df83d2e3404e7bee68d409c8c21a3b5ed1dca48d774d4bf7e5126d8",
-  "min": "1.20",
+  "version": "1.22.1",
+  "file": "ui-1.22.1.json",
+  "sha256": "7f97f99cc7f8b588bb14ed75aed6cfd4ed328e68d2be7be60f4b0cffc53c559a",
+  "min": "1.22",
   "notes": [
-   "Claude antippen trifft nicht mehr „Hier bleiben“"
+   "Stummschalten: Anzeige auch während Claude arbeitet, genaueres Protokoll"
   ]
  }
 }
