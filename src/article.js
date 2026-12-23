@@ -153,7 +153,7 @@
     orb.setAttribute("aria-label", "Sprechen");
     const plain = el("button", "plain", "Normale Ansicht", cover), back = el("button", "back", "Wandansicht", root);
     const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false, raw = "", moved = 0, workAt = 0, lastAsked = "", head = "", shownAt = 0;
-    let auto = false, pending = false, deafAt = 0, noted = "", notes = 0, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
+    let auto = false, pending = false, deafAt = 0, noted = "", notes = 0, autoAt = 0, byHand = false, retried = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
     // Die Leiste von WandKiosk liegt oben (72 Gerätepixel): um die Hälfte höher sitzt das Symbol in der Bildschirmmitte
     cover.style.setProperty("--up", 36 / (window.devicePixelRatio || 1) + "px");
     // Von selbst gestartet zählt ein Klick aus dem Skript für die Seite nicht als Berührung: Das Mikrofon bliebe taub.
@@ -210,8 +210,10 @@
       // Beim Öffnen sofort zuhören, einmal je neuem Gespräch. Kurz warten, bis die Seite ihren Knopf wirklich bedient.
       if (!auto && show && !normal && !live && !asked && location.pathname === "/new") {
         const v = voiceButton();
-        if (!v) autoAt = 0; else if (!autoAt) autoAt = now; else if (now - autoAt >= 1500) { auto = true; speak(v, false); }
+        if (!v) autoAt = 0; else if (!autoAt) { autoAt = now; setTimeout(tick, 320); } else if (now - autoAt >= 300) { auto = true; speak(v, false); }
       }
+      // Kam der Start zu früh und die Seite hat ihn überhört (kein Gespräch, kein Mikrofon): einmal nachdrücken
+      if (auto && !byHand && !retried && startedAt && now - startedAt >= 2500 && !live && !micOpen && show && !normal && !asked && vb) { retried = true; speak(vb, false); }
       if (r.raw !== raw) { raw = r.raw; moved = now; }
       if (text !== last) {
         const h = text.slice(0, 12);

@@ -6,12 +6,12 @@
   "Claude: Zurück ist jetzt ein Symbol"
  ],
  "ui": {
-  "version": "1.20.1",
-  "file": "ui-1.20.1.json",
-  "sha256": "2f69d50d68df6d288b455d0cb6b20bdcdba100be55a179fc456ea7e9f24aadef",
+  "version": "1.20.2",
+  "file": "ui-1.20.2.json",
+  "sha256": "f1c979a85d6f5e1a7397634105f803d2801609d1db4116d16e2923cbf2f5aaea",
   "min": "1.20",
   "notes": [
-   "Claude öffnet direkt in der Wandansicht"
+   "Claude hört beim Öffnen schneller zu"
   ]
  }
 }
