@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.12.0.0")]
+[assembly: AssemblyVersion("1.13.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -446,8 +446,14 @@ namespace WandKiosk {
         c.NavigationCompleted += (s, e) => { if (talk) Config.Log("Claude: " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
           if (e.IsSuccess) info.Text = talk && Origin(c.Source) != Claude ? Origin(c.Source) : source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? "Claude ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
         c.ProcessFailed += (s, e) => UI(CloseArticle);
-        // Einzige Nachricht aus dem Artikel: Es liest noch jemand
-        c.WebMessageReceived += (s, e) => { lastActive = readAt = DateTime.Now; };
+        // Nachrichten aus der Seite: Es liest noch jemand, oder Claude soll jetzt zuhören
+        c.WebMessageReceived += async (s, e) => {
+          lastActive = readAt = DateTime.Now;
+          if (!talk || Origin(c.Source) != Claude || e.TryGetWebMessageAsString() != "sprechen") return;
+          // userGesture: gilt für die Seite wie ein Antippen, sonst startet die Aufnahme nicht
+          try { await c.CallDevToolsProtocolMethodAsync("Runtime.evaluate", "{\"expression\":\"(()=>{const b=document.querySelector('[data-wk-voice]');if(b){b.removeAttribute('data-wk-voice');b.click()}})()\",\"userGesture\":true}"); }
+          catch (Exception x) { Config.Log("Zuhören: " + x.Message); }
+        };
         await c.AddScriptToExecuteOnDocumentCreatedAsync(Resource("article.js").Replace("__TALK__", talk ? "true" : "false"));
         if (reader == box) c.Navigate(url);
       } catch (Exception x) { Config.Log("Artikel: " + x.Message); if (reader == box) CloseArticle(); }

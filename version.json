@@ -1,12 +1,9 @@
 {
- "version": "1.12",
- "file": "WandKiosk-1.12.exe",
- "sha256": "6e482a90277f3ffc6cbe8180ae7b3b2bbf59337f5588696c527f186c6aaa340a",
+ "version": "1.13",
+ "file": "WandKiosk-1.13.exe",
+ "sha256": "25b3b2d4f33274d49d1dcb9841fc13fef3177147fd321d64fdb294fd85ae43a9",
  "notes": [
-  "Claude hört beim Öffnen sofort zu",
-  "„Ich bin fertig“ beendet das Gespräch",
-  "Während Claude arbeitet, nur noch die Dauer",
-  "Sprachsymbol in der Bildschirmmitte, Ton-Knopf als Symbol"
+  "Claude nimmt beim Öffnen wirklich auf, ohne Antippen"
  ],
  "ui": {
   "version": "1.11.1",

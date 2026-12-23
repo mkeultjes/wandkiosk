@@ -142,7 +142,13 @@
     let auto = false, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
     // Die Leiste von WandKiosk liegt oben (72 Gerätepixel): um die Hälfte höher sitzt das Symbol in der Bildschirmmitte
     cover.style.setProperty("--up", 36 / (window.devicePixelRatio || 1) + "px");
-    const speak = (v, hand) => { startedAt = Date.now(); byHand = hand; hint = 0; v.click(); };
+    // Von selbst gestartet zählt ein Klick aus dem Skript für die Seite nicht als Berührung: Das Mikrofon bliebe taub.
+    // Deshalb löst WandKiosk ihn dann aus und gibt ihn als Berührung aus.
+    const speak = (v, hand) => {
+      startedAt = Date.now(); byHand = hand; hint = 0;
+      if (hand) { v.click(); return; }
+      v.setAttribute("data-wk-voice", ""); window.chrome.webview.postMessage("sprechen");
+    };
     orb.onclick = () => {
       const s = stopButton();
       if (s) { startedAt = 0; s.click(); return; }
