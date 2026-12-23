@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.4.0.0")]
+[assembly: AssemblyVersion("1.5.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -99,6 +99,7 @@ namespace WandKiosk {
     bool updating; DateTime lastCheck = DateTime.MinValue;
     const string CamHost = "kamera.wandkiosk"; WebView2 cam; CoreWebView2Environment env; volatile bool camReady;
     DateTime lastActive = DateTime.Now, screenChanged = DateTime.MinValue;
+    Panel reader; DateTime readAt;
     WebView2 web; ApiServer api; string scriptId; int volume = 70;
     volatile bool screenOn = true; bool dialogOpen;
 
@@ -117,6 +118,7 @@ namespace WandKiosk {
       black.MouseDown += (s, e) => SetScreen(true);
       Controls.Add(black); Controls.Add(offline);
       retry.Tick += (s, e) => { retry.Stop(); Home(); };
+      idle.Tick += (s, e) => { if (reader != null && (DateTime.Now - readAt).TotalMinutes >= 5) CloseArticle(); };
       idle.Tick += (s, e) => { if (cfg.Motion && camReady && cfg.OffMinutes > 0 && screenOn && !dialogOpen && (DateTime.Now - lastActive).TotalMinutes >= cfg.OffMinutes) SetScreen(false); };
       idle.Start();
       updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; UpdateNow(false); } };
@@ -238,7 +240,7 @@ namespace WandKiosk {
     static string Origin(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) ? u.GetLeftPart(UriPartial.Authority) : ""; }
     static bool IsWeb(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && (u.Scheme == "http" || u.Scheme == "https"); }
 
-    void Home() { if (web != null && web.CoreWebView2 != null) web.CoreWebView2.Navigate(cfg.Url); }
+    void Home() { CloseArticle(); if (web != null && web.CoreWebView2 != null) web.CoreWebView2.Navigate(cfg.Url); }
     void ShowOffline(string text, bool again) {
       offlineText.Text = text; offline.Visible = true; offline.BringToFront(); if (black.Visible) black.BringToFront();
       if (again) { retry.Stop(); retry.Start(); }
@@ -261,6 +263,58 @@ namespace WandKiosk {
       else if (cmd == "brightness") SetBrightness(Convert.ToInt32(m["value"]));
       else if (cmd == "touch") lastActive = DateTime.Now;
       else if (cmd == "hello") TellBrightness();
+      else if (cmd == "article") {
+        var v = m["value"] as Dictionary<string, object>;
+        if (v != null && IsWeb(v["url"] as string)) UI(() => OpenArticle((string)v["url"], v["source"] as string));
+      }
+    }
+
+    // ── Artikel lesen ── eigener Browser über der Anzeige, ohne Zugriff auf die Funktionen von WandKiosk
+    async void OpenArticle(string url, string source) {
+      if (reader != null || env == null || dialogOpen) return;
+      lastActive = readAt = DateTime.Now;
+      var box = reader = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(12, 32, 43) };
+      var bar = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Color.FromArgb(12, 32, 43) };
+      var info = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(244, 247, 248), Font = new Font("Segoe UI", 14f), TextAlign = ContentAlignment.MiddleCenter, Text = "Wird geladen …" };
+      Func<string, DockStyle, Color, Color, Button> btn = (t, d, b, f) => {
+        var x = new Button { Text = t, Dock = d, Width = 190, FlatStyle = FlatStyle.Flat, BackColor = b, ForeColor = f, Font = new Font("Segoe UI", 15f), TabStop = false };
+        x.FlatAppearance.BorderSize = 0; x.FlatAppearance.MouseDownBackColor = Color.White; return x;
+      };
+      var close = btn("‹  Zurück", DockStyle.Left, Color.FromArgb(255, 194, 71), Color.FromArgb(28, 22, 4));
+      var sound = btn("Ton an", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
+      close.Click += (s, e) => CloseArticle();
+      bar.Controls.Add(info); bar.Controls.Add(close); bar.Controls.Add(sound);
+      var w = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
+      box.Controls.Add(w); box.Controls.Add(bar); Controls.Add(box); box.BringToFront();
+      if (black.Visible) black.BringToFront();
+      try {
+        await w.EnsureCoreWebView2Async(env);
+        if (reader != box) return;
+        var c = w.CoreWebView2; var o = c.Settings;
+        o.AreDefaultContextMenusEnabled = false; o.AreDevToolsEnabled = false; o.IsStatusBarEnabled = false; o.AreHostObjectsAllowed = false;
+        o.AreDefaultScriptDialogsEnabled = false; o.IsPasswordAutosaveEnabled = false; o.IsGeneralAutofillEnabled = false;
+        o.IsPinchZoomEnabled = false; o.IsSwipeNavigationEnabled = false;
+        c.IsMuted = true; w.ZoomFactor = 1.25;
+        sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "Ton an" : "Ton aus"; };
+        c.PermissionRequested += (s, e) => e.State = CoreWebView2PermissionState.Deny;
+        c.DownloadStarting += (s, e) => e.Cancel = true;
+        c.NewWindowRequested += (s, e) => { e.Handled = true; if (e.IsUserInitiated && IsWeb(e.Uri)) c.Navigate(e.Uri); };
+        // Nur Webseiten, und nie zurück in Home Assistant
+        c.NavigationStarting += (s, e) => { if (!IsWeb(e.Uri) || Origin(e.Uri) == Origin(cfg.Url)) e.Cancel = true; };
+        c.NavigationCompleted += (s, e) => { if (e.IsSuccess) info.Text = source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = "Der Artikel lässt sich gerade nicht laden"; };
+        c.ProcessFailed += (s, e) => UI(CloseArticle);
+        // Einzige Nachricht aus dem Artikel: Es liest noch jemand
+        c.WebMessageReceived += (s, e) => { lastActive = readAt = DateTime.Now; };
+        await c.AddScriptToExecuteOnDocumentCreatedAsync("(()=>{let t=0;for(const k of ['pointerdown','touchmove','wheel'])window.addEventListener(k,()=>{if(Date.now()-t>5000){t=Date.now();window.chrome.webview.postMessage('lesen')}},{capture:true,passive:true})})()");
+        if (reader == box) c.Navigate(url);
+      } catch (Exception x) { Config.Log("Artikel: " + x.Message); if (reader == box) CloseArticle(); }
+    }
+    void CloseArticle() {
+      if (reader == null) return;
+      var box = reader; reader = null;
+      Controls.Remove(box); box.Dispose();
+      lastActive = DateTime.Now;
+      if (web != null && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson("{\"articleClosed\":true}");
     }
 
     // ── Bildschirm ──
@@ -268,7 +322,7 @@ namespace WandKiosk {
       if (on) lastActive = DateTime.Now;
       if (on == screenOn) return;
       screenOn = on; screenChanged = DateTime.Now; black.Visible = !on;
-      if (!on) black.BringToFront();
+      if (!on) { CloseArticle(); black.BringToFront(); }
       Backlight(on ? cfg.Brightness : 0);
     }
     void SetBrightness(int v) {

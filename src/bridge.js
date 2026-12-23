@@ -11,9 +11,10 @@
   }, true);
   // Bildschirmfunktionen nur für die eingestellte Startseite
   if (window.top !== window || location.origin !== __ORIGIN__) return;
-  let level = __LEVEL__;
+  let level = __LEVEL__, back = null, down = 0;
   window.chrome.webview.addEventListener("message", (e) => {
     if (e.data && typeof e.data.brightness === "number") level = e.data.brightness;
+    if (e.data && e.data.articleClosed && back) { const b = back; back = null; try { b(); } catch (x) {} }
   });
   window.fully = {
     getDeviceId: () => __ID__,
@@ -54,7 +55,27 @@
   }, true);
   // Der Finger auf einer Kachel soll beim Wischen nichts schalten
   window.addEventListener("click", (e) => {
-    if (e.isTrusted && Date.now() - swiped < 400) { e.stopPropagation(); e.preventDefault(); }
+    if (e.isTrusted && Date.now() - swiped < 400) { e.stopPropagation(); e.preventDefault(); return; }
+    openArticle(e);
   }, true);
+  // Meldung in Ambiframe antippen: Artikel in WandKiosk lesen, danach zurück zur Nachrichtenseite
+  window.addEventListener("pointerdown", () => { down = Date.now(); }, true);
+  const OPEN = ".qmenu,.pbox,.alarm,.notice,.hcenter,.ask,.mcard,.pip,.camfull";
+  function openArticle(e) {
+    if (Date.now() - down > 600) return; // langes Drücken öffnet das Menü von Ambiframe
+    const path = e.composedPath(), news = path.find((n) => n.tagName === "AF-NEWS");
+    if (!news || !Array.isArray(news.items)) return;
+    const display = path.find((n) => n.tagName === "AF-DISPLAY"), page = path.find((n) => n.tagName === "AF-PAGE");
+    if (display && display.shadowRoot.querySelector(OPEN)) return;
+    const hero = path.find((n) => n.classList && n.classList.contains("hero")), row = path.find((n) => n.classList && n.classList.contains("row"));
+    const el = hero || row, head = el && el.querySelector(hero ? ".title" : ".rt");
+    const item = head && news.items.find((i) => i.title && i.title.trim() === head.textContent.trim());
+    if (!item || !/^https?:\/\//.test(item.link || "")) return;
+    e.stopPropagation(); e.preventDefault();
+    el.animate([{ opacity: 1 }, { opacity: 0.45 }, { opacity: 1 }], 450);
+    const id = page && page.page && page.page.id;
+    back = () => { if (id && display && display.showPage) display.showPage(id); };
+    send("article", { url: item.link, source: item.source || "" });
+  }
   send("hello");
 })();
