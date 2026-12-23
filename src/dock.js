@@ -68,6 +68,7 @@
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot) for (const t of p.shadowRoot.querySelectorAll("af-todo")) plus(t);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot && p.page && p.page.id === "h_woche") calendar(p);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot && p.page && p.page.id === "h_haus") home(p);
+    for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot && p.page && p.page.id === "h_listen") todos(p);
     if (sheet && idle() > HOLD) close();
     if (modal && modal.parentNode !== stage) stage.appendChild(modal);
     if (modal && idle() > HOLD && upd.state !== "loading") shut();
@@ -536,6 +537,101 @@
 .wk-home .choice{display:flex;justify-content:flex-end;gap:12px}
 .wk-home .choice button{height:64px;padding:0 34px;border-radius:16px;background:rgba(255,255,255,.1)}
 .wk-home .choice .yes{background:#ffc247;color:#1c1604;font-weight:500}
+`;
+
+  // ── To-do-Listen: die Seite „Listen“ im selben Stil ──
+  // Welche Listen erscheinen und wie sie heißen, kommt aus der Seite selbst.
+  const todoData = new Map(); // Liste → Einträge; je Liste nur ein Abo
+  function todoList(id) {
+    if (!todoData.has(id)) {
+      const c = { items: null, failed: false, at: Date.now() }; todoData.set(id, c);
+      const fail = () => { c.failed = true; c.at = Date.now(); };
+      d.hass.connection.subscribeMessage((m) => { c.items = m.items || []; c.failed = false; }, { type: "todo/item/subscribe", entity_id: id }).catch(fail);
+    }
+    const c = todoData.get(id);
+    if (c.failed && Date.now() - c.at > 3e4) todoData.delete(id);
+    return c;
+  }
+  function todos(host) {
+    const sr = host.shadowRoot, old = sr.querySelector(".wk-todo");
+    if (old) { old.update(); return; }
+    const all = host.page.widgets || [], cols = all.filter((w) => w.type === "todo" && w.options && w.options.entity).sort((a, b) => a.x - b.x);
+    // Nur wenn sonst nichts auf der Seite liegt, das verdeckt würde
+    if (!cols.length || all.some((w) => !["text", "clock", "todo"].includes(w.type))) return;
+    const title = all.find((w) => w.type === "text" && w.h > 0.5);
+    const label = (w) => { const h = all.find((t) => t.type === "text" && t.h <= 0.5 && t.x === w.x); return h ? text(h.options.text) : nameOf(w.options.entity); };
+    const box = el("div", "wk-cal wk-todo"), style = el("style"); style.textContent = CAL + TODOS;
+    let drawn = "", undo = null, note = "";
+    const due = (i) => {
+      if (!i.due) return null;
+      const x = when(i.due), n = Math.round((day(x) - day(new Date())) / 864e5), date = x.getDate() + "." + (x.getMonth() + 1) + ".";
+      return { late: n < 0, text: n < 0 ? "seit " + date : n === 0 ? "heute" : n === 1 ? "morgen" : WDAY[x.getDay()] + " " + date };
+    };
+    async function mark(id, item, status) {
+      try { await d.hass.callService("todo", "update_item", { entity_id: id, item: item.uid, status }); note = ""; return true; }
+      catch (e) { note = "Hat nicht geklappt: " + item.summary; paint(); return false; }
+    }
+    const btn = (cls, txt, fn) => { const b = el("button", cls, txt); b.addEventListener("click", (e) => { e.stopPropagation(); fn(b); }); return b; };
+    function paint() {
+      if (!d.hass) return;
+      if (undo && Date.now() - undo.at > 8000) undo = null;
+      const now = new Date(), data = cols.map((w) => todoList(w.options.entity)), names = cols.map(label);
+      const open = data.map((c) => (c.items || []).filter((i) => i.status === "needs_action"));
+      const key = JSON.stringify([hm(now), now.getDate(), names, open.map((l) => l.map((i) => [i.uid, i.summary, i.due])), data.map((c) => [!!c.items, c.failed]), undo && undo.item.uid, note]);
+      if (key === drawn) return;
+      const tops = [...box.querySelectorAll(".items")].map((e) => e.scrollTop);
+      drawn = key; box.textContent = "";
+      const sum = open.reduce((n, l) => n + l.length, 0), head = el("header"), name = el("div", "title");
+      name.append(el("h1", "", title ? text(title.options.text) : "Zu tun"), el("p", note ? "err" : "", note || (data.every((c) => c.items) ? (sum ? sum + " offen" : "Alles erledigt") : "")));
+      head.appendChild(name);
+      if (undo) head.appendChild(btn("undo", "Rückgängig", () => { const u = undo; undo = null; mark(u.id, u.item, "needs_action"); paint(); }));
+      head.appendChild(el("div", "now", hm(now))); box.appendChild(head);
+      const grid = el("div", "lists"); grid.style.gridTemplateColumns = "repeat(" + cols.length + ",minmax(0,1fr))";
+      cols.forEach((w, k) => {
+        const id = w.options.entity, card = el("section"), top = el("div", "gh"), items = el("div", "items");
+        top.append(el("h2", "", names[k]), el("p", "", data[k].items ? String(open[k].length) : ""));
+        const add = btn("add", "+", () => edit(id)); add.setAttribute("aria-label", names[k] + " bearbeiten"); top.appendChild(add);
+        for (const i of open[k]) {
+          const row = btn("todo", undefined, async (b) => {
+            if (b.classList.contains("done")) return;
+            b.classList.add("done");
+            await new Promise((r) => setTimeout(r, 300));
+            undo = { id, item: i, at: Date.now() };
+            if (!(await mark(id, i, "completed"))) { undo = null; b.classList.remove("done"); }
+            paint();
+          });
+          const t = el("span", "t"), when2 = due(i); t.appendChild(el("span", "", i.summary));
+          if (when2) t.appendChild(el("small", when2.late ? "late" : "", when2.text));
+          row.append(el("i"), t); items.appendChild(row);
+        }
+        if (!open[k].length) items.appendChild(el("p", "empty", data[k].failed ? "Die Liste lässt sich gerade nicht laden" : data[k].items ? w.options.empty_text || "Alles erledigt" : "Wird geladen …"));
+        card.append(top, items); grid.appendChild(card);
+      });
+      box.appendChild(grid);
+      [...box.querySelectorAll(".items")].forEach((e, k) => { e.scrollTop = tops[k] || 0; });
+    }
+    box.update = paint;
+    box.addEventListener("click", (e) => e.stopPropagation());
+    sr.append(style, box); paint();
+  }
+
+  const TODOS = `
+.wk-todo{padding-bottom:14px}.wk-todo .now{margin-left:auto;font:500 48px var(--af-display,var(--af-sans,sans-serif))}
+.wk-todo .err{color:#ff8a66}
+.wk-todo .undo{height:52px;padding:0 22px;border-radius:14px;background:rgba(255,255,255,.1)}
+.wk-todo .lists{flex:1;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);gap:12px;margin-top:12px}
+.wk-todo section{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;padding:16px;border-radius:20px;background:rgba(255,255,255,.055)}
+.wk-todo .gh{display:flex;align-items:center;gap:10px;white-space:nowrap}
+.wk-todo .gh h2{overflow:hidden;text-overflow:ellipsis;font-size:26px}
+.wk-todo .gh p{color:#a9bbc4;font-weight:400}
+.wk-todo .add{margin-left:auto;flex:none;width:52px;height:52px;border-radius:14px;background:#ffc247;color:#1c1604;font-size:32px;line-height:1}
+.wk-todo .todos{flex:1;min-height:0;display:flex;flex-direction:column;gap:6px;overflow-y:auto;touch-action:pan-y;scrollbar-width:none}
+.wk-todo .todo{flex:none;display:flex;align-items:center;gap:14px;min-height:60px;padding:8px 12px;border-radius:14px;background:rgba(255,255,255,.08);text-align:left;touch-action:pan-y}
+.wk-todo .todo i{flex:none;width:26px;height:26px;border-radius:50%;border:2px solid #a9bbc4}
+.wk-todo .todo .t{min-width:0;display:flex;flex-direction:column;gap:2px;overflow-wrap:anywhere}
+.wk-todo .todo small{font-size:17px;color:#a9bbc4}.wk-todo .todo small.late{color:#ff8a66}
+.wk-todo .todo.done{opacity:.45;text-decoration:line-through}.wk-todo .todo.done i{background:#ffc247;border-color:#ffc247}
+.wk-todo .empty{color:#a9bbc4;font-weight:400;padding:8px 4px}
 `;
 
   // ── Tastatur ──

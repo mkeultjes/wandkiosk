@@ -6,12 +6,12 @@
   "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
-  "version": "1.24.4",
-  "file": "ui-1.24.4.json",
-  "sha256": "56ec6d9835fed92b3e8f051a99b7565ed0f0701287050edd0a0f5af84e10724d",
+  "version": "1.24.5",
+  "file": "ui-1.24.5.json",
+  "sha256": "3aae806705074df7378622aa90aacb0d143468274ed8c9404da669679b6b3e0b",
   "min": "1.24",
   "notes": [
-   "Update lässt sich aus Home Assistant starten"
+   "To-do-Listen im Stil des Kalenders"
   ]
  }
 }
