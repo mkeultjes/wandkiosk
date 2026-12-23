@@ -25,6 +25,7 @@ Wellen-Symbol antippen und sprechen. Das Mikrofon ist nur für claude.ai und nur
 geöffnetem Fenster frei. Windows: Einstellungen > Datenschutz > Mikrofon > Desktop-Apps erlauben.
 Bleibt die Seite weiß: "Neu laden" im Claude-Fenster antippen.
 Die Wandansicht (ab 1.10.1) zeigt nur das Sprachsymbol; "Normale Ansicht" zeigt claude.ai.
+Abschalten (ab 1.27): oben im Fenster "Gesichtserkennung an/aus" antippen oder in den Einstellungen; gilt für beide.
 Mit eingeschalteter Kamera (ab 1.21) ist das Mikrofon bei Claude stumm, solange einige
 Sekunden kein Gesicht zu sehen ist. Das Gespräch läuft dabei weiter.
 Gesichtssuche (ab 1.22): picojs, Copyright (c) 2013 Nenad Markus, MIT-Lizenz.

@@ -1,9 +1,9 @@
 {
- "version": "1.26",
- "file": "WandKiosk-1.26.exe",
- "sha256": "8b25dbf80a0c9b1ec88a87bb2c379587d301bb6be8505122b1a4d52660d9688e",
+ "version": "1.27",
+ "file": "WandKiosk-1.27.exe",
+ "sha256": "dc5ab145c1d03a84dfe28c9bdf3e6ddd3ebad1c0ffc6f6fe4d9e1fb46d5efcbd",
  "notes": [
-  "Claude und ChatGPT sind vorgeladen und hören schneller zu"
+  "Gesichtserkennung bei Claude und ChatGPT abschaltbar"
  ],
  "ui": {
   "version": "1.24.8",

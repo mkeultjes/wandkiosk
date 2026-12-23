@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.26.0.0")]
+[assembly: AssemblyVersion("1.27.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -336,7 +336,7 @@ namespace WandKiosk {
       here = now; TellPresent();
     }
     void TellPresent() {
-      if (page != null && page.CoreWebView2 != null) page.CoreWebView2.PostWebMessageAsJson("{\"anwesend\":" + (here ? "true" : "false") + "}");
+      if (page != null && page.CoreWebView2 != null) page.CoreWebView2.PostWebMessageAsJson("{\"anwesend\":" + (here || !cfg.FaceMute ? "true" : "false") + "}");
     }
     // Direkt nach dem Umschalten ändert der Bildschirm selbst das Licht, und wer ihn ausschaltet, geht gerade weg
     void Motion(bool force) {
@@ -395,7 +395,7 @@ namespace WandKiosk {
     const string Claude = "https://claude.ai", Gpt = "https://chatgpt.com";
     // ── Vorladen ── Ein Sprachchat braucht Sekunden zum Laden. Deshalb steht er unsichtbar hinter der Anzeige bereit,
     // ohne Mikrofon, und beginnt erst beim Antippen zu sprechen. Nur Dienste, bei denen schon jemand war.
-    class Spare { public Panel Box; public WebView2 View; public bool Loaded; public DateTime At = DateTime.Now; }
+    class Spare { public Panel Box; public WebView2 View; public Action Paint; public bool Loaded; public DateTime At = DateTime.Now; }
     readonly Dictionary<string, Spare> spare = new Dictionary<string, Spare>();
     DateTime spareNext = DateTime.MinValue; string lastTalk = "ChatGPT"; bool preparing, tight;
     static ulong FreeMb() { var m = new MemStatus(); return GlobalMemoryStatusEx(m) ? m.avail >> 20 : 0; }
@@ -436,7 +436,7 @@ namespace WandKiosk {
       if (talk && !ahead) {
         lastTalk = source;
         if (spare.TryGetValue(source, out had)) {
-          spare.Remove(source); reader = had.Box; had.View.Visible = true; had.Box.BringToFront();
+          spare.Remove(source); reader = had.Box; had.Paint(); had.View.Visible = true; had.Box.BringToFront();
           if (black.Visible) black.BringToFront();
           Config.Log(source + ": vorgeladen geöffnet");
           if (had.View.CoreWebView2 != null) { page = had.View; page.CoreWebView2.IsMuted = false; TellPresent(); Wake(page); }
@@ -461,8 +461,18 @@ namespace WandKiosk {
       Action closePopup = () => { if (popup == null) return; var p = popup; popup = null; box.Controls.Remove(p); p.Dispose(); };
       close.Click += (s, e) => { if (popup != null) closePopup(); else CloseArticle(); };
       bar.Controls.Add(info); bar.Controls.Add(close); bar.Controls.Add(sound);
-      Button again = null;
+      Button again = null; Action paint = () => { };
       if (talk) {
+        // Gesichtserkennung an/aus, gilt für Claude und ChatGPT und bleibt gespeichert
+        var face = btn("", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
+        face.Width = 270;
+        paint = () => { face.Visible = cfg.Motion; face.Text = "Gesichtserkennung " + (cfg.FaceMute ? "an" : "aus"); face.ForeColor = cfg.FaceMute ? Color.FromArgb(255, 194, 71) : Color.FromArgb(244, 247, 248); };
+        face.Click += (s, e) => {
+          cfg.FaceMute = !cfg.FaceMute; paint(); TellPresent(); lastActive = readAt = DateTime.Now;
+          Config.Log("Gesichtserkennung im Sprachchat " + (cfg.FaceMute ? "an" : "aus"));
+          try { cfg.Save(); } catch (Exception x) { Config.Log("Speichern: " + x.Message); }
+        };
+        paint(); bar.Controls.Add(face);
         // E72C = Neu laden
         again = btn("\uE72C", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
         again.Width = 96; again.Font = new Font("Segoe MDL2 Assets", 20f); again.AccessibleName = "Neu laden"; bar.Controls.Add(again);
@@ -470,7 +480,7 @@ namespace WandKiosk {
       var w = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.White };
       box.Controls.Add(w); box.Controls.Add(bar); Controls.Add(box);
       Spare mine = null;
-      if (ahead) { spare[source] = mine = new Spare { Box = box, View = w }; box.SendToBack(); }
+      if (ahead) { spare[source] = mine = new Spare { Box = box, View = w, Paint = paint }; box.SendToBack(); }
       else { reader = box; box.BringToFront(); if (black.Visible) black.BringToFront(); }
       Func<bool> waiting = () => { Spare x; return mine != null && spare.TryGetValue(source, out x) && x == mine; };
       Func<bool> open = () => reader == box;

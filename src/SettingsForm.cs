@@ -4,7 +4,7 @@ using System.Windows.Forms;
 
 namespace WandKiosk {
   public class SettingsForm : Form {
-    readonly TextBox url, name, pw; readonly CheckBox auto, motion, update, developer; readonly NumericUpDown off;
+    readonly TextBox url, name, pw; readonly CheckBox auto, motion, update, developer, face; readonly NumericUpDown off;
     public string Choice = "cancel";   // save | reload | update | exit | cancel
     public SettingsForm(Config c, string address, bool first) {
       Text = "WandKiosk – Einstellungen"; Font = new Font("Segoe UI", 11f);
@@ -24,8 +24,9 @@ namespace WandKiosk {
       var m = new FlowLayoutPanel { AutoSize = true, WrapContents = false, Margin = new Padding(20, 0, 0, 0) };
       m.Controls.Add(new Label { Text = "Ohne Bewegung aus nach Minuten (0 = nie):", AutoSize = true, Margin = new Padding(3, 6, 6, 3) });
       off = new NumericUpDown { Minimum = 0, Maximum = 240, Value = Math.Max(0, Math.Min(240, c.OffMinutes)), Width = 80, Enabled = c.Motion };
-      motion.CheckedChanged += (s, e) => off.Enabled = motion.Checked;
-      m.Controls.Add(off); t.Controls.Add(m);
+      face = new CheckBox { Text = "Gesichtserkennung: Claude und ChatGPT hören nur zu, wenn jemand zu sehen ist", Checked = c.FaceMute, Enabled = c.Motion, AutoSize = true, Margin = new Padding(23, 6, 3, 3) };
+      motion.CheckedChanged += (s, e) => off.Enabled = face.Enabled = motion.Checked;
+      m.Controls.Add(off); t.Controls.Add(m); t.Controls.Add(face);
       developer = new CheckBox { Text = "Entwickleroptionen: Claude-Knopf in der Leiste anzeigen", Checked = c.Developer, AutoSize = true, Margin = new Padding(3, 12, 3, 3) };
       t.Controls.Add(developer);
       t.Controls.Add(new Label { Text = "In Home Assistant als Host eintragen: " + address, AutoSize = true, ForeColor = Color.DimGray, Margin = new Padding(3, 12, 3, 12) });
@@ -56,6 +57,6 @@ namespace WandKiosk {
       };
       return b;
     }
-    public void Apply(Config c) { c.Url = url.Text.Trim(); c.Name = name.Text.Trim(); c.Password = pw.Text.Trim(); c.Autostart = auto.Checked; c.Motion = motion.Checked; c.AutoUpdate = update.Checked; c.Developer = developer.Checked; c.OffMinutes = (int)off.Value; }
+    public void Apply(Config c) { c.Url = url.Text.Trim(); c.Name = name.Text.Trim(); c.Password = pw.Text.Trim(); c.Autostart = auto.Checked; c.Motion = motion.Checked; c.AutoUpdate = update.Checked; c.Developer = developer.Checked; c.FaceMute = face.Checked; c.OffMinutes = (int)off.Value; }
   }
 }
