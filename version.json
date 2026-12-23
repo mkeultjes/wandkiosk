@@ -6,12 +6,12 @@
   "Claude: Zurück ist jetzt ein Symbol"
  ],
  "ui": {
-  "version": "1.20.3",
-  "file": "ui-1.20.3.json",
-  "sha256": "01f44269c4033c7e003c6cbcd7e3f4ad95385b328a2d342ea51009f1e59663b2",
+  "version": "1.20.4",
+  "file": "ui-1.20.4.json",
+  "sha256": "2a7c9d138df83d2e3404e7bee68d409c8c21a3b5ed1dca48d774d4bf7e5126d8",
   "min": "1.20",
   "notes": [
-   "Claude: „Normale Ansicht“ ist jetzt ein Symbol"
+   "Claude antippen trifft nicht mehr „Hier bleiben“"
   ]
  }
 }
