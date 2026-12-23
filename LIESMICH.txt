@@ -19,6 +19,8 @@ Claude (ab 1.9): Knopf in der Leiste öffnet claude.ai. Einmal anmelden, dann im
 Wellen-Symbol antippen und sprechen. Das Mikrofon ist nur für claude.ai und nur bei
 geöffnetem Fenster frei. Windows: Einstellungen > Datenschutz > Mikrofon > Desktop-Apps erlauben.
 Bleibt die Seite weiß: "Neu laden" im Claude-Fenster antippen.
+Die Wandansicht (ab 1.10.1) zeigt nur das Sprachsymbol; "Normale Ansicht" zeigt claude.ai.
+Schrift Outfit: SIL Open Font License 1.1.
 Zahnrad unten rechts (ab 1.8): Updates, Neu laden, Bildschirm aus, Einstellungen.
 Steht dort "Update", gibt es eine neue Version.
 Einstellungen: fünfmal schnell in die Ecke oben links tippen, oder Strg+Alt+K.

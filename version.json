@@ -5,5 +5,14 @@
  "notes": [
   "Claude: Anmeldefenster öffnet sich jetzt richtig, statt weiß zu bleiben",
   "Neuer Knopf „Neu laden“ im Claude-Fenster"
- ]
+ ],
+ "ui": {
+  "version": "1.10.1",
+  "file": "ui-1.10.1.json",
+  "sha256": "9a28bf835c100091e24c647f87737c3dca1530f1c29315d13581daa0bad865cc",
+  "min": "1.10",
+  "notes": [
+   "Claude als Wandansicht: ein Sprachsymbol, Antwort groß im Ambiframe-Look"
+  ]
+ }
 }
