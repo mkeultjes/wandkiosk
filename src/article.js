@@ -24,6 +24,16 @@
   const label = (b) => [b.getAttribute("aria-label"), b.getAttribute("title"), b.getAttribute("data-testid")].filter(Boolean).join(" ");
   const input = () => $$('[contenteditable="true"]').find(seen);
   const buttons = () => $$("button").filter(seen);
+  // Vom ersten Moment an verdeckt, sonst blitzt beim Laden kurz die normale Ansicht auf. Nur ein Stylesheet,
+  // kein Element: Das gibt es schon vor dem Seiteninhalt und stört den Aufbau von claude.ai nicht.
+  let veil = null;
+  if (/^\/($|new|chat\/|project\/)/.test(location.pathname)) try {
+    veil = new CSSStyleSheet();
+    veil.replaceSync('html::after{content:"";position:fixed;inset:0;z-index:2147483645;background:radial-gradient(ellipse 90% 70% at 50% 108%,rgb(31,70,86),rgb(12,32,43) 70%)}');
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, veil];
+  } catch (e) { veil = null; }
+  const unveil = () => { if (veil) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== veil); veil = null; };
+  setTimeout(unveil, 10000); // bricht der Aufbau ab, bleibt nichts verdeckt
   const DICT = /dikt|dictat|aufnahme|record|mikrofon|microphone/i;
   let micOpen = false;
   function voiceButton() {
@@ -235,7 +245,7 @@
       say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : hide ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
       tip.textContent = live ? "„Ich bin fertig“ sagen oder tippen beendet" : "";
     }
-    tick(); setInterval(tick, 400);
+    tick(); unveil(); setInterval(tick, 400);
   }
   // Fürs Protokoll: ob die Seite beim Start wirklich ein Mikrofon bekommt
   const md = navigator.mediaDevices;

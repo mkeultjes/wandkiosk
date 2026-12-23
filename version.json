@@ -6,13 +6,12 @@
   "Claude: Zurück ist jetzt ein Symbol"
  ],
  "ui": {
-  "version": "1.11.1",
-  "file": "ui-1.11.1.json",
-  "sha256": "40250463abd19b017edc8a10dc1ee1ff6d063067d34446abd9ac969f54d89c41",
-  "min": "1.11",
+  "version": "1.20.1",
+  "file": "ui-1.20.1.json",
+  "sha256": "2f69d50d68df6d288b455d0cb6b20bdcdba100be55a179fc456ea7e9f24aadef",
+  "min": "1.20",
   "notes": [
-   "Claude-Ansicht zeigt nur noch die Antwort, keine Arbeitsschritte",
-   "Lange Antworten laufen in Vorlesegeschwindigkeit mit"
+   "Claude öffnet direkt in der Wandansicht"
   ]
  }
 }
