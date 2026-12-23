@@ -92,7 +92,6 @@
 .a::-webkit-scrollbar{display:none}
 .a.long{font-size:27px;line-height:1.42}
 .a.over{-webkit-mask-image:linear-gradient(transparent,#000 36px,#000 calc(100% - 36px),transparent);padding:30px 0}
-.a.old{opacity:.5}
 .a>*+*{margin-top:.55em}
 .a .li{padding-left:1.1em;position:relative}.a .li+.li{margin-top:.3em}
 .a .li::before{content:"";position:absolute;left:.15em;top:.56em;width:.3em;height:.3em;border-radius:50%;background:#ffc247}
@@ -100,6 +99,8 @@
 .a .pre{white-space:pre-wrap;font-size:.75em;background:rgba(255,255,255,.07);border-radius:14px;padding:14px 18px}
 .a b{font-weight:500}
 .foot{display:flex;flex-direction:column;align-items:center;gap:16px}
+.cover:not(.filled) .foot{position:absolute;left:0;right:0;top:calc(50% - 100px - var(--up,0px))}
+.cover:not(.filled) .talk{justify-content:flex-start}
 .orb{width:200px;height:200px;border-radius:50%;border:0;background:#ffc247;display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:transform .12s,width .25s,height .25s;box-shadow:0 0 0 0 rgba(255,194,71,.35)}
 .orb:active{transform:scale(.93);background:#ffd582}
 .orb i{width:11px;border-radius:6px;background:#1c1604;height:26px}
@@ -138,13 +139,17 @@
     orb.setAttribute("aria-label", "Sprechen");
     const plain = el("button", "plain", "Normale Ansicht", cover), back = el("button", "back", "Wandansicht", root);
     const born = Date.now(); let normal = false, known = false, startedAt = 0, last = "", changed = 0, ping = 0, hint = 0, scrolled = false, raw = "", moved = 0, workAt = 0, lastAsked = "", head = "", shownAt = 0;
+    let auto = false, autoAt = 0, byHand = false, worked = false, hidden = false, done = null; // done: „Ich bin fertig“ wurde gesagt
+    // Die Leiste von WandKiosk liegt oben (72 Gerätepixel): um die Hälfte höher sitzt das Symbol in der Bildschirmmitte
+    cover.style.setProperty("--up", 36 / (window.devicePixelRatio || 1) + "px");
+    const speak = (v, hand) => { startedAt = Date.now(); byHand = hand; hint = 0; v.click(); };
     orb.onclick = () => {
       const s = stopButton();
       if (s) { startedAt = 0; s.click(); return; }
       if (startedAt) return;
       const v = voiceButton();
       if (!v) { normal = true; tick(); return; }
-      startedAt = Date.now(); hint = 0; v.click(); tick();
+      auto = true; speak(v, true); tick();
     };
     plain.onclick = () => { normal = true; tick(); };
     back.onclick = () => { normal = false; tick(); };
@@ -165,9 +170,18 @@
       const show = chat && !dialog() && (known || Date.now() - born < 10000);
       cover.hidden = normal || !show; back.hidden = !(normal && known && chat);
       if (live) { startedAt = 0; if (Date.now() - ping > 30000) { ping = Date.now(); window.chrome.webview.postMessage("lesen"); } }
-      if (startedAt && Date.now() - startedAt > 10000) { startedAt = 0; normal = true; }
+      if (startedAt && Date.now() - startedAt > 10000) { startedAt = 0; if (byHand) normal = true; }
       const now = Date.now(), r = reply(), asked = question(), text = r.key;
-      if (asked !== lastAsked) { lastAsked = asked; scrolled = false; workAt = 0; }
+      if (asked !== lastAsked) {
+        lastAsked = asked; scrolled = false; workAt = 0; worked = false;
+        const said = asked.toLowerCase().replace(/[^a-zäöüß]+/g, " ").trim();
+        done = live && /(^| )ich bin (jetzt )?fertig( danke)?$/.test(said) ? { at: now, only: /^((ok|okay|so|gut|danke|claude) )*ich bin (jetzt )?fertig( danke)?$/.test(said) } : null;
+      }
+      // Beim Öffnen sofort zuhören, einmal je neuem Gespräch. Kurz warten, bis die Seite ihren Knopf wirklich bedient.
+      if (!auto && show && !normal && !live && !asked && location.pathname === "/new") {
+        const v = voiceButton();
+        if (!v) autoAt = 0; else if (!autoAt) autoAt = now; else if (now - autoAt >= 800) { auto = true; speak(v, false); }
+      }
       if (r.raw !== raw) { raw = r.raw; moved = now; }
       if (text !== last) {
         const h = text.slice(0, 12);
@@ -176,21 +190,30 @@
       }
       // Es bewegt sich etwas, aber kein neuer Antworttext: Claude arbeitet noch
       const work = !!raw && !r.fresh && now - moved < 6000;
-      if (!work) workAt = 0; else if (!workAt) workAt = now;
+      if (work) { worked = true; if (!workAt) workAt = now; }
+      // Während der Arbeit nur die Dauer zeigen. Nach Arbeitsschritten erst, wenn der Text kurz steht: Zwischensätze bleiben weg.
+      const hide = work || (worked && !!raw && now - changed < 2500);
+      if (!hide) { workAt = 0; if (hidden) { shownAt = now; a.scrollTop = 0; } }
+      hidden = a.hidden = hide;
       const over = a.scrollHeight > a.clientHeight + 4 || (a.classList.contains("over") && a.scrollHeight > a.clientHeight - 56);
       a.classList.toggle("over", over);
-      a.classList.toggle("old", work);
       // Lange Antworten laufen in Vorlesegeschwindigkeit mit (rund 15 Zeichen je Sekunde), bis jemand selbst scrollt
-      if (!scrolled && over && text) a.scrollTo({ top: a.scrollHeight * (now - shownAt) * 0.015 / text.length - a.clientHeight * 0.5, behavior: "smooth" });
+      if (!scrolled && over && text && !hide) a.scrollTo({ top: a.scrollHeight * (now - shownAt) * 0.015 / text.length - a.clientHeight * 0.5, behavior: "smooth" });
       q.textContent = asked;
-      cover.classList.toggle("filled", !!(text || asked));
+      // „Ich bin fertig“ allein beendet gleich. Steht es hinter einer Frage, erst nach der vorgelesenen Antwort.
+      if (done) {
+        const stop = stopButton();
+        const answered = text && !hide && shownAt > done.at && now - changed > 4000 && now - shownAt > text.length * 1000 / 15;
+        if (!stop) done = null; else if (done.only ? now - done.at >= 1200 : answered) { done = null; stop.click(); }
+      }
+      cover.classList.toggle("filled", !!text && !hide);
       cover.classList.toggle("live", live);
-      cover.classList.toggle("work", work);
+      cover.classList.toggle("work", hide);
       cover.classList.toggle("busy", !!startedAt || !known);
       const sec = workAt ? Math.round((now - workAt) / 1000) : 0;
       const long = sec < 60 ? sec + " Sek." : Math.floor(sec / 60) + " Min. " + (sec % 60) + " Sek.";
-      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : work ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
-      tip.textContent = live ? "Tippen beendet das Gespräch" : "";
+      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : hide ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
+      tip.textContent = live ? "„Ich bin fertig“ sagen oder tippen beendet" : "";
     }
     tick(); setInterval(tick, 400);
   }

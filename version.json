@@ -1,10 +1,12 @@
 {
- "version": "1.11",
- "file": "WandKiosk-1.11.exe",
- "sha256": "a900c009af6e698db6588d9b5bdbffff7477c59d61c128b3933e532cac6750dc",
+ "version": "1.12",
+ "file": "WandKiosk-1.12.exe",
+ "sha256": "6e482a90277f3ffc6cbe8180ae7b3b2bbf59337f5588696c527f186c6aaa340a",
  "notes": [
-  "Updates spielen sich auch tagsüber von selbst ein, wenn niemand das Gerät benutzt",
-  "Claude-Ansicht ohne Datum und Uhrzeit"
+  "Claude hört beim Öffnen sofort zu",
+  "„Ich bin fertig“ beendet das Gespräch",
+  "Während Claude arbeitet, nur noch die Dauer",
+  "Sprachsymbol in der Bildschirmmitte, Ton-Knopf als Symbol"
  ],
  "ui": {
   "version": "1.11.1",

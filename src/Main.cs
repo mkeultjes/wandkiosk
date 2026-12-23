@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.11.0.0")]
+[assembly: AssemblyVersion("1.12.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -390,7 +390,9 @@ namespace WandKiosk {
         x.FlatAppearance.BorderSize = 0; x.FlatAppearance.MouseDownBackColor = Color.White; return x;
       };
       var close = btn("‹  Zurück", DockStyle.Left, Color.FromArgb(255, 194, 71), Color.FromArgb(28, 22, 4));
-      var sound = btn("Ton aus", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
+      // Lautsprecher-Symbol aus der Windows-Symbolschrift: E767 = Ton an, E74F = stumm
+      var sound = btn("\uE767", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
+      sound.Width = 96; sound.Font = new Font("Segoe MDL2 Assets", 20f); sound.AccessibleName = "Ton aus";
       // Anmeldefenster (z. B. "Mit Google anmelden"): liegt über der Seite, "Zurück" schließt zuerst nur dieses
       WebView2 popup = null;
       Action closePopup = () => { if (popup == null) return; var p = popup; popup = null; box.Controls.Remove(p); p.Dispose(); };
@@ -410,7 +412,7 @@ namespace WandKiosk {
         o.AreDefaultScriptDialogsEnabled = false; o.IsPasswordAutosaveEnabled = false; o.IsGeneralAutofillEnabled = false;
         o.IsPinchZoomEnabled = false; o.IsSwipeNavigationEnabled = false;
         w.ZoomFactor = talk ? 1.1 : 1.25;
-        sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "Ton an" : "Ton aus"; };
+        sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "\uE74F" : "\uE767"; sound.AccessibleName = c.IsMuted ? "Ton an" : "Ton aus"; };
         // Mikrofon nur für Claude, und nur solange dieses Fenster offen ist
         c.PermissionRequested += (s, e) => e.State = talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == Claude ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         c.DownloadStarting += (s, e) => e.Cancel = true;
