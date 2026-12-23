@@ -56,6 +56,7 @@
     if (!dock || dock.parentNode !== stage) { dock = el("div", "wk-dock"); dock.addEventListener("click", (e) => e.stopPropagation()); stage.appendChild(dock); }
     if (sheet && sheet.parentNode !== stage) stage.appendChild(sheet);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot) for (const t of p.shadowRoot.querySelectorAll("af-todo")) plus(t);
+    for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot && p.page && p.page.id === "h_woche") calendar(p);
     if (sheet && idle() > HOLD) close();
     if (modal && modal.parentNode !== stage) stage.appendChild(modal);
     if (modal && idle() > HOLD && upd.state !== "loading") shut();
@@ -224,6 +225,202 @@
     input.addEventListener("keydown", (e) => { e.stopPropagation(); if (e.key === "Enter") save(); if (e.key === "Escape") close(); touched = Date.now(); });
     load(id); draw();
   }
+
+  // ── Kalender: ersetzt auf der Seite „Woche“ die Terminliste durch Woche und Monat ──
+  const WDAY = ["So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"], MONTH = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+  const PAL = ["#ffc247", "#5ec8f2", "#ff8fab", "#8fdc8a", "#c6a4ff", "#ff9f68", "#57d9c4", "#f4e26b", "#a9bbc4"];
+  const SKY = { sunny: "☀", "clear-night": "☾", partlycloudy: "⛅", cloudy: "☁", rainy: "☂", pouring: "☂", snowy: "❄", "snowy-rainy": "❄", fog: "≋", windy: "≈", "windy-variant": "≈", lightning: "⚡", "lightning-rainy": "⚡", hail: "❄" };
+  const day = (x, n = 0) => new Date(x.getFullYear(), x.getMonth(), x.getDate() + n);
+  const same = (a, b) => a.getTime() === b.getTime();
+  const monday = (x) => day(x, -((x.getDay() + 6) % 7));
+  const when = (s) => (s.length === 10 ? new Date(+s.slice(0, 4), s.slice(5, 7) - 1, +s.slice(8)) : new Date(s));
+  const hm = (x) => x.getHours() + ":" + String(x.getMinutes()).padStart(2, "0");
+  const week = (x) => { const t = day(x, 3 - ((x.getDay() + 6) % 7)); return 1 + Math.round((t - monday(new Date(t.getFullYear(), 0, 4))) / 6048e5 - 0.45); };
+  const calName = (id) => (/abfall/i.test(id) ? "Müll" : /ferien/i.test(id) ? "Ferien" : nameOf(id));
+
+  function calendar(host) {
+    const sr = host.shadowRoot, old = sr.querySelector(".wk-cal");
+    if (old) { old.update(); return; }
+    const ids = [...new Set((host.page.widgets || []).filter((w) => w.type === "agenda").flatMap((w) => (w.options && w.options.calendars) || []))];
+    if (!ids.length) return;
+    const names = [...new Set(ids.map(calName))], color = (n) => PAL[names.indexOf(n) % PAL.length];
+    const box = el("div", "wk-cal"), style = el("style"); style.textContent = CAL;
+    let mode = "week", shift = 0, pick = null, pop = null, events = [], sky = {}, key = "", loaded = false, failed = false, at = 0, hidden = [];
+    try { hidden = JSON.parse(localStorage.getItem("wk-cal-off")) || []; } catch (e) {}
+
+    const today = () => day(new Date());
+    const span = () => {
+      const t = today();
+      if (mode === "week") { const a = day(monday(t), shift * 7); return [a, day(a, 7)]; }
+      const a = monday(new Date(t.getFullYear(), t.getMonth() + shift, 1)); return [a, day(a, 42)];
+    };
+    const on = (x) => events.filter((e) => !hidden.includes(e.cal) && e.from <= x && e.to >= x);
+
+    async function load() {
+      const [a, b] = span(), want = a.getTime() + "-" + b.getTime();
+      if (!d.hass || (want === key && Date.now() - at < 3e5)) return;
+      if (want !== key) { events = []; loaded = false; }
+      key = want; at = Date.now();
+      try {
+        const res = await d.hass.callWS({ type: "call_service", domain: "calendar", service: "get_events", target: { entity_id: ids.filter((id) => d.hass.states[id]) }, service_data: { start_date_time: a.toISOString(), end_date_time: b.toISOString() }, return_response: true });
+        if (key !== want) return;
+        const seen = new Set(), list = [];
+        for (const [id, r] of Object.entries(res.response || {})) for (const x of r.events || []) {
+          const s = when(x.start), f = when(x.end), all = x.start.length === 10, cal = calName(id);
+          const e = { title: x.summary || "Ohne Titel", place: (x.location || "").split(",")[0], cal, all, s, f, from: day(s), to: day(new Date(Math.max(s.getTime(), f.getTime() - 1))) };
+          const k = e.title + "|" + x.start + "|" + x.end; if (!seen.has(k)) { seen.add(k); list.push(e); }
+        }
+        events = list.sort((p, q) => q.all - p.all || p.s - q.s || p.title.localeCompare(q.title)); loaded = true; failed = false;
+      } catch (e) { if (key !== want) return; failed = true; at = Date.now() - 27e4; }
+      paint();
+    }
+    async function weather() {
+      const id = "weather.home";
+      try {
+        const res = await d.hass.callWS({ type: "call_service", domain: "weather", service: "get_forecasts", target: { entity_id: id }, service_data: { type: "daily" }, return_response: true });
+        sky = {}; for (const f of res.response[id].forecast) sky[day(new Date(f.datetime)).getTime()] = f;
+        paint();
+      } catch (e) {}
+    }
+
+    const btn = (cls, text, fn) => { const b = el("button", cls, text); b.addEventListener("click", (e) => { e.stopPropagation(); fn(); }); return b; };
+    const time = (e, x) => (e.all ? "" : same(e.from, x) ? hm(e.s) : same(e.to, x) ? "bis " + hm(e.f) : "");
+    const chip = (e, x) => { const c = el("span", "chip" + (e.all ? " all" : "")); c.style.setProperty("--c", color(e.cal)); const t = time(e, x); if (t) c.appendChild(el("b", "", t)); c.appendChild(el("span", "", e.title)); return c; };
+    function details(x) {
+      const list = el("div", "items"), all = on(x);
+      for (const e of all) {
+        const r = el("div", "item"); r.style.setProperty("--c", color(e.cal));
+        const t = e.all ? (same(e.from, e.to) ? "ganztägig" : e.from.getDate() + "." + (e.from.getMonth() + 1) + ". bis " + e.to.getDate() + "." + (e.to.getMonth() + 1) + ".") : same(e.from, e.to) ? hm(e.s) + " – " + hm(e.f) : time(e, x) || "ganztägig";
+        r.append(el("b", "", e.title), el("span", "", [t, e.cal, e.place].filter(Boolean).join(" · "))); list.appendChild(r);
+      }
+      if (!all.length) list.appendChild(el("div", "none", loaded ? "Nichts eingetragen" : "Wird geladen …"));
+      return list;
+    }
+    const full = (x) => ["Sonntag", "Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag"][x.getDay()] + ", " + x.getDate() + ". " + MONTH[x.getMonth()];
+
+    function paint() {
+      const [a] = span(), t = today(); box.textContent = "";
+      const head = el("header"), title = el("div", "title"), m = new Date(t.getFullYear(), t.getMonth() + shift, 1), z = day(a, 6);
+      if (mode === "week") title.append(el("h1", "", shift === 0 ? "Diese Woche" : shift === 1 ? "Nächste Woche" : shift === -1 ? "Letzte Woche" : "Woche " + week(a)),
+        el("p", "", a.getDate() + "." + (a.getMonth() === z.getMonth() ? "" : " " + MONTH[a.getMonth()]) + " bis " + z.getDate() + ". " + MONTH[z.getMonth()] + " · KW " + week(a)));
+      else title.append(el("h1", "", MONTH[m.getMonth()]), el("p", "", String(m.getFullYear())));
+      const move = (n) => { shift = n; pick = null; pop = null; paint(); load(); };
+      const seg = el("div", "seg"); for (const [v, n] of [["week", "Woche"], ["month", "Monat"]]) seg.appendChild(btn(mode === v ? "on" : "", n, () => { mode = v; move(0); }));
+      const nav = el("div", "move"); nav.append(btn("arrow", "‹", () => move(shift - 1)), btn(shift ? "now" : "", "Heute", () => move(0)), btn("arrow", "›", () => move(shift + 1)));
+      head.append(title, seg, nav); box.appendChild(head);
+
+      if (mode === "week") {
+        const rows = el("div", "week");
+        for (let i = 0; i < 7; i++) {
+          const x = day(a, i), all = on(x), f = sky[x.getTime()];
+          const r = btn("row" + (same(x, t) ? " today" : x < t ? " past" : "") + (i > 4 ? " end" : ""), undefined, () => { pop = x; paint(); });
+          const date = el("span", "date"); date.append(el("b", "", String(x.getDate())), el("i", "", same(x, t) ? "Heute" : WDAY[x.getDay()]));
+          const meteo = el("span", "meteo"); if (f) meteo.append(el("b", "", SKY[f.condition] || ""), el("i", "", Math.round(f.temperature) + "°" + (f.templow === undefined ? "" : " " + Math.round(f.templow) + "°")));
+          const chips = el("span", "chips" + (all.length > 3 ? " busy" : ""));
+          for (const e of all.slice(0, all.length > 6 ? 5 : 6)) chips.appendChild(chip(e, x));
+          if (all.length > 6) chips.appendChild(el("em", "", "+" + (all.length - 5)));
+          r.append(date, meteo, chips); rows.appendChild(r);
+        }
+        box.appendChild(rows);
+      } else {
+        const wrap = el("div", "month"), grid = el("div", "grid"), sel = pick || (shift ? m : t);
+        for (let i = 1; i <= 7; i++) grid.appendChild(el("i", "", WDAY[i % 7]));
+        for (let i = 0; i < 42; i++) {
+          const x = day(a, i), c = btn("cell" + (same(x, t) ? " today" : "") + (same(x, sel) ? " sel" : "") + (x.getMonth() !== m.getMonth() ? " out" : ""), undefined, () => { pick = x; paint(); });
+          const dots = el("span", "dots"); for (const n of [...new Set(on(x).map((e) => e.cal))].slice(0, 5)) { const p = el("i"); p.style.background = color(n); dots.appendChild(p); }
+          c.append(el("b", "", String(x.getDate())), dots); grid.appendChild(c);
+        }
+        const side = el("aside"); side.append(el("h2", "", full(sel)), details(sel)); wrap.append(grid, side); box.appendChild(wrap);
+      }
+
+      const foot = el("footer");
+      for (const n of names) { const b = btn(hidden.includes(n) ? "off" : "", n, () => { hidden = hidden.includes(n) ? hidden.filter((h) => h !== n) : [...hidden, n]; try { localStorage.setItem("wk-cal-off", JSON.stringify(hidden)); } catch (e) {} paint(); }); b.style.setProperty("--c", color(n)); foot.appendChild(b); }
+      if (failed) foot.appendChild(el("span", "err", "Kalender gerade nicht erreichbar"));
+      box.appendChild(foot);
+
+      if (pop) {
+        const veil = el("div", "veil"), card = el("div", "card"), top = el("div", "top");
+        veil.addEventListener("click", (e) => { e.stopPropagation(); pop = null; paint(); });
+        card.addEventListener("click", (e) => e.stopPropagation());
+        top.append(el("h2", "", full(pop)), btn("x", "×", () => { pop = null; paint(); }));
+        card.append(top, details(pop)); veil.appendChild(card); box.appendChild(veil);
+      }
+    }
+    let stamp = today().getTime();
+    box.update = () => {
+      // Nach einer Weile ohne Berührung zurück auf heute
+      const stale = idle() > HOLD && (shift || pick || pop || mode !== "week"), next = today().getTime() !== stamp;
+      if (stale) { mode = "week"; shift = 0; pick = pop = null; }
+      if (stale || next) { stamp = today().getTime(); paint(); }
+      load();
+    };
+    box.addEventListener("click", (e) => e.stopPropagation());
+    sr.append(style, box); paint(); load(); weather();
+  }
+
+  const CAL = `
+.wk-cal{position:absolute;inset:0 0 52px;z-index:20;display:flex;flex-direction:column;box-sizing:border-box;padding:24px 44px 0;background:#0c202b;color:#f4f7f8;font:400 22px/1.2 var(--af-sans,sans-serif)}
+.wk-cal button{border:0;background:none;color:inherit;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;transition:transform .12s,background .12s}
+.wk-cal button:active{transform:scale(.97);background:rgba(255,194,71,.3)}
+.wk-cal h1,.wk-cal h2,.wk-cal p{margin:0;font-weight:500}
+.wk-cal header{display:flex;align-items:center;gap:20px;height:76px;flex:none}
+.wk-cal .title{flex:1;display:flex;align-items:baseline;gap:18px;white-space:nowrap}
+.wk-cal h1{font:500 48px/1 var(--af-display,var(--af-sans,sans-serif))}
+.wk-cal .title p{color:#a9bbc4;font-weight:400}
+.wk-cal .seg,.wk-cal .move{display:flex;gap:4px;padding:4px;border-radius:18px;background:rgba(255,255,255,.07)}
+.wk-cal .seg button,.wk-cal .move button{height:52px;padding:0 22px;border-radius:14px}
+.wk-cal .seg button.on{background:#ffc247;color:#1c1604;font-weight:500}
+.wk-cal .move .arrow{width:60px;padding:0;font-size:36px}
+.wk-cal .move .now{color:#ffc247}
+.wk-cal .week{flex:1;min-height:0;display:grid;grid-template-rows:repeat(7,1fr);gap:6px;margin-top:12px}
+.wk-cal .row{display:grid;grid-template-columns:104px 112px 1fr;align-items:center;min-height:0;padding:0 14px!important;border-radius:16px;background:rgba(255,255,255,.055)!important;text-align:left}
+.wk-cal .row.end{background:rgba(255,255,255,.095)!important}
+.wk-cal .row.today{background:rgba(255,194,71,.16)!important;box-shadow:inset 4px 0 #ffc247}
+.wk-cal .row:active{background:rgba(255,194,71,.3)!important}
+.wk-cal .past{opacity:.5}
+.wk-cal i{font-style:normal}
+.wk-cal .date{display:flex;align-items:baseline;gap:8px}
+.wk-cal .date b{font-weight:500;font-size:34px;min-width:40px;font-variant-numeric:tabular-nums}
+.wk-cal .date i{font-size:18px;color:#a9bbc4}
+.wk-cal .today .date i{color:#ffc247}
+.wk-cal .meteo{display:flex;align-items:center;gap:8px;font-size:18px;color:#a9bbc4;white-space:nowrap}
+.wk-cal .meteo b{font-weight:400;font-size:26px}
+.wk-cal .chips{display:flex;gap:8px;min-width:0;overflow:hidden;align-items:center}
+.wk-cal .chip{display:flex;gap:8px;min-width:0;flex:0 1 auto;max-width:420px;padding:10px 14px;border-radius:10px;border-left:5px solid var(--c);background:rgba(255,255,255,.08);white-space:nowrap}
+.wk-cal .chip.all{background:color-mix(in srgb,var(--c) 26%,transparent)}
+.wk-cal .chip b{font-weight:500;color:var(--c);font-variant-numeric:tabular-nums}
+.wk-cal .chip span{overflow:hidden;text-overflow:ellipsis}
+.wk-cal .chips.busy{flex-wrap:wrap;gap:4px 8px;max-height:100%}
+.wk-cal .busy .chip{font-size:18px;padding:4px 10px;max-width:290px}
+.wk-cal em{flex:none;font-style:normal;color:#a9bbc4}
+.wk-cal .month{flex:1;min-height:0;display:grid;grid-template-columns:1fr 390px;gap:28px;margin-top:12px}
+.wk-cal .grid{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:28px repeat(6,1fr);gap:5px;min-height:0}
+.wk-cal .grid>i{text-align:center;font-size:18px;color:#a9bbc4}
+.wk-cal .cell{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;padding:0;min-height:0;border-radius:14px;background:rgba(255,255,255,.055)}
+.wk-cal .cell b{font-weight:400;font-size:26px}
+.wk-cal .cell.out{opacity:.38}
+.wk-cal .cell.today{background:#ffc247;color:#1c1604}
+.wk-cal .cell.sel{box-shadow:inset 0 0 0 3px #f4f7f8}
+.wk-cal .dots{display:flex;gap:5px;height:10px}
+.wk-cal .dots i{width:10px;height:10px;border-radius:5px}
+.wk-cal .cell.today .dots{background:#0c202b;border-radius:8px;padding:2px 4px}
+.wk-cal .cell.today .dots:empty{display:none}
+.wk-cal aside{display:flex;flex-direction:column;min-height:0;gap:14px}
+.wk-cal h2{font-size:28px}
+.wk-cal .items{display:flex;flex-direction:column;gap:8px;overflow-y:auto;min-height:0;touch-action:pan-y;scrollbar-width:none}
+.wk-cal .item{flex:none;display:flex;flex-direction:column;gap:5px;padding:12px 16px;border-radius:12px;border-left:5px solid var(--c);background:rgba(255,255,255,.08);overflow-wrap:anywhere}
+.wk-cal .item b{font-weight:500}
+.wk-cal .item span,.wk-cal .none{font-size:18px;color:#a9bbc4}
+.wk-cal footer{flex:none;display:flex;gap:6px;height:56px;align-items:center;overflow:hidden;font-size:18px}
+.wk-cal footer button{display:flex;align-items:center;gap:8px;height:44px;padding:0 12px;border-radius:12px;white-space:nowrap;color:#d5dfe3}
+.wk-cal footer button::before{content:"";width:12px;height:12px;border-radius:6px;background:var(--c)}
+.wk-cal footer button.off{opacity:.4;text-decoration:line-through}
+.wk-cal .err{color:#ff8a66}
+.wk-cal .veil{position:absolute;inset:0;display:grid;place-items:center;background:rgba(4,14,20,.66);z-index:5}
+.wk-cal .card{display:flex;flex-direction:column;gap:16px;width:720px;max-height:86%;box-sizing:border-box;padding:24px 30px 30px;border-radius:28px;background:#12303e}
+.wk-cal .top{display:flex;justify-content:space-between;align-items:center}
+.wk-cal .x{width:60px;height:60px;border-radius:14px;font-size:36px;color:#a9bbc4}
+`;
 
   // ── Tastatur ──
   function keys(input, enter) {
