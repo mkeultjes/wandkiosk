@@ -50,9 +50,19 @@
   // ── Leiste ──
   const MIC = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14.5a3.5 3.5 0 0 0 3.5-3.5V5.500a3.500 3.500 0 1 0-7 0V11a3.500 3.500 0 0 0 3.500 3.500zM18 11a6 6 0 0 1-12 0H4a8 8 0 0 0 7 7.940V22h2v-3.060A8 8 0 0 0 20 11z"/></svg>';
   const PIN = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M16 12V4h1V2H7v2h1v8l-2 2v2h5.2v6h1.6v-6H18v-2z"/></svg>';
+  // Home Assistant kann „Update installieren“ drücken: input_button.wandkiosk_update
+  let pressed;
+  function remote() {
+    const s = d.hass && d.hass.states["input_button.wandkiosk_update"];
+    if (!s || s.state === "unavailable") return;
+    const before = pressed; pressed = s.state;
+    // Nur ein neuer, frischer Druck zählt – nicht der Stand von vor dem Laden der Seite
+    if (before !== undefined && before !== pressed && Math.abs(Date.now() - Date.parse(pressed)) < 300e3) send("update", "install");
+  }
   function tidy() {
     if (!d || !d.isConnected) { const x = find(document, "AF-DISPLAY"); if (!x || !x.shadowRoot || !x.display) return; attach(x); }
     const stage = root.querySelector(".stage"); if (!stage) return;
+    remote();
     if (!dock || dock.parentNode !== stage) { dock = el("div", "wk-dock"); dock.addEventListener("click", (e) => e.stopPropagation()); stage.appendChild(dock); }
     if (sheet && sheet.parentNode !== stage) stage.appendChild(sheet);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot) for (const t of p.shadowRoot.querySelectorAll("af-todo")) plus(t);

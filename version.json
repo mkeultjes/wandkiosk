@@ -6,12 +6,12 @@
   "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
-  "version": "1.24.3",
-  "file": "ui-1.24.3.json",
-  "sha256": "32b5dce3af0251ae23889cca763f779c8263393edae1ec9dc4a7ea5af616487f",
+  "version": "1.24.4",
+  "file": "ui-1.24.4.json",
+  "sha256": "56ec6d9835fed92b3e8f051a99b7565ed0f0701287050edd0a0f5af84e10724d",
   "min": "1.24",
   "notes": [
-   "Claude: Protokoll meldet, wenn ein Knopf nicht gefunden wird"
+   "Update lässt sich aus Home Assistant starten"
   ]
  }
 }
