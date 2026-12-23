@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.20.0.0")]
+[assembly: AssemblyVersion("1.21.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -110,6 +110,7 @@ namespace WandKiosk {
     readonly Pill pill = new Pill(); int pillSeq; bool leaving;
     bool updating; DateTime lastCheck = DateTime.MinValue, lastTry = DateTime.MinValue; string tried = "";
     const string CamHost = "kamera.wandkiosk"; WebView2 cam; CoreWebView2Environment env; volatile bool camReady;
+    bool here = true; // sieht die Kamera jemanden? Sonst bleibt das Mikrofon bei Claude stumm
     DateTime lastActive = DateTime.Now, screenChanged = DateTime.MinValue;
     Panel reader; WebView2 page; DateTime readAt; int readMinutes = 5;
     WebView2 web; ApiServer api; string scriptId; int volume = 70;
@@ -270,7 +271,7 @@ namespace WandKiosk {
     }
 
     async Task StartWeb() {
-      var opt = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --overscroll-history-navigation=0 --disable-pinch --disable-features=ElasticOverscroll");
+      var opt = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-renderer-backgrounding --overscroll-history-navigation=0 --disable-pinch --disable-features=ElasticOverscroll --enable-blink-features=FaceDetector");
       env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Config.Dir, "browser"), opt);
       web = new WebView2 { Dock = DockStyle.Fill, DefaultBackgroundColor = Color.Black };
       Controls.Add(web); web.SendToBack();
@@ -301,7 +302,7 @@ namespace WandKiosk {
     // ── Kamera ── eigene kleine Seite hinter der Anzeige, läuft nur, wenn eingeschaltet
     async Task Camera() {
       if (env == null) return;
-      if (!cfg.Motion) { if (cam != null) { Controls.Remove(cam); cam.Dispose(); cam = null; } camReady = false; return; }
+      if (!cfg.Motion) { if (cam != null) { Controls.Remove(cam); cam.Dispose(); cam = null; } camReady = false; Present(true); return; }
       if (cam != null) return;
       lastActive = DateTime.Now;
       try {
@@ -318,12 +319,23 @@ namespace WandKiosk {
           var m = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(a.TryGetWebMessageAsString());
           var cmd = m["cmd"] as string;
           if (cmd == "motion") Motion(false);
+          else if (cmd == "face") Present((bool)m["value"]);
+          else if (cmd == "faceFirst") Config.Log("Gesichtserkennung: Gesicht gefunden");
+          else if (cmd == "faceError") Config.Log("Gesichtserkennung: " + m["value"]);
           else if (cmd == "camReady") { camReady = true; lastActive = DateTime.Now; Config.Log("Kamera: " + m["value"]); }
-          else if (cmd == "camError") { camReady = false; Config.Log("Kamera: " + m["value"]); SetScreen(true); }
+          else if (cmd == "camError") { camReady = false; Present(true); Config.Log("Kamera: " + m["value"]); SetScreen(true); }
         };
-        c.ProcessFailed += (o, a) => { if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) UI(() => { camReady = false; c.Reload(); }); };
+        c.ProcessFailed += (o, a) => { if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited) UI(() => { camReady = false; Present(true); c.Reload(); }); };
         c.Navigate("https://" + CamHost + "/cam.html");
       } catch (Exception e) { Config.Log("Kamera: " + e.Message); }
+    }
+    // Nur das Mikrofon dieses Geräts: Das Gespräch mit Claude läuft weiter, es kommt bloß Stille an
+    void Present(bool now) {
+      if (now != here) Config.Log(now ? "Mikrofon an" : "Mikrofon stumm, niemand zu sehen");
+      here = now; TellPresent();
+    }
+    void TellPresent() {
+      if (page != null && page.CoreWebView2 != null) page.CoreWebView2.PostWebMessageAsJson("{\"anwesend\":" + (here ? "true" : "false") + "}");
     }
     // Direkt nach dem Umschalten ändert der Bildschirm selbst das Licht, und wer ihn ausschaltet, geht gerade weg
     void Motion(bool force) {
@@ -448,7 +460,8 @@ namespace WandKiosk {
         if (again != null) again.Click += (s, e) => { closePopup(); c.Navigate(Claude + "/new"); };
         // Nur Webseiten, und nie zurück in Home Assistant
         c.NavigationStarting += (s, e) => { if (!IsWeb(e.Uri) || Origin(e.Uri) == Origin(cfg.Url)) e.Cancel = true; };
-        c.NavigationCompleted += (s, e) => { if (talk) Config.Log("Claude: " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
+        c.NavigationCompleted += (s, e) => { if (talk) TellPresent();
+          if (talk) Config.Log("Claude: " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
           if (e.IsSuccess) info.Text = talk && Origin(c.Source) != Claude ? Origin(c.Source) : source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? "Claude ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
         c.ProcessFailed += (s, e) => UI(CloseArticle);
         // Nachrichten aus der Seite: Es liest noch jemand, oder Claude soll jetzt zuhören

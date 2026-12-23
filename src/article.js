@@ -35,7 +35,7 @@
   const unveil = () => { if (veil) document.adoptedStyleSheets = document.adoptedStyleSheets.filter((x) => x !== veil); veil = null; };
   setTimeout(unveil, 10000); // bricht der Aufbau ab, bleibt nichts verdeckt
   const DICT = /dikt|dictat|aufnahme|record|mikrofon|microphone/i;
-  let micOpen = false;
+  let micOpen = false, here = true;
   function voiceButton() {
     const all = buttons();
     const named = all.find((b) => /sprachmodus|sprachchat|sprachgespräch|voice.?(mode|chat|conversation)/i.test(label(b)) && !/beenden|stop|end |einstellung|setting/i.test(label(b)));
@@ -251,7 +251,7 @@
       cover.classList.toggle("busy", !!startedAt || !known);
       const sec = workAt ? Math.round((now - workAt) / 1000) : 0;
       const long = sec < 60 ? sec + " Sek." : Math.floor(sec / 60) + " Min. " + (sec % 60) + " Sek.";
-      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : hide ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
+      say.textContent = !known ? "Wird geladen …" : startedAt ? "Einen Moment …" : hide ? "Claude arbeitet daran" + (sec >= 5 ? " · " + long : " …") : live && !here ? "Mikrofon aus – ich sehe dich nicht" : live ? (now - changed < 2500 && text ? "Claude antwortet" : "Sprich einfach") : "Tippen und sprechen";
       tip.textContent = live ? "„Ich bin fertig“ sagen oder tippen beendet" : "";
     }
     tick(); unveil(); setInterval(tick, 400);
@@ -260,7 +260,23 @@
   const md = navigator.mediaDevices;
   if (md && md.getUserMedia) {
     const get = md.getUserMedia.bind(md), note = (t) => window.chrome.webview.postMessage("mikro " + t);
-    md.getUserMedia = (c) => get(c).then((s) => { if (c && c.audio) { micOpen = true; note("offen"); } return s; }, (e) => { note(e.name); throw e; });
+    // Sieht die Kamera niemanden, werden nur die Tonspuren dieses Mikrofons stumm – das Gespräch läuft weiter
+    const tracks = new Set(), muted = new Set();
+    const apply = () => {
+      for (const t of tracks) {
+        if (t.readyState === "ended") { tracks.delete(t); muted.delete(t); }
+        else if (!here && t.enabled) { t.enabled = false; muted.add(t); }
+        else if (here && muted.delete(t)) t.enabled = true;
+      }
+    };
+    const clone = MediaStreamTrack.prototype.clone;
+    MediaStreamTrack.prototype.clone = function () {
+      const c = clone.call(this);
+      if (tracks.has(this)) { tracks.add(c); if (muted.has(this)) muted.add(c); }
+      return c;
+    };
+    window.chrome.webview.addEventListener("message", (e) => { if (e.data && typeof e.data.anwesend === "boolean") { here = e.data.anwesend; apply(); } });
+    md.getUserMedia = (c) => get(c).then((s) => { if (c && c.audio) { micOpen = true; note("offen"); for (const t of s.getAudioTracks()) tracks.add(t); apply(); } return s; }, (e) => { note(e.name); throw e; });
   }
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start); else start();
 })();

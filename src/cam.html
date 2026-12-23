@@ -24,6 +24,22 @@ function tick() {
   }
   last = g;
 }
+// Ist jemand da? Gesichtserkennung von Windows, einmal pro Sekunde. Stummgeschaltet wird erst, wenn sie schon einmal
+// ein Gesicht gefunden hat – erkennt sie auf diesem Gerät nichts, bleibt das Mikrofon an.
+let finder = null, seenAt = 0, here = true, looking = false;
+try { finder = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch (e) { send("faceError", e.name + ": " + e.message); }
+async function look() {
+  if (!finder || looking) return;
+  looking = true;
+  try {
+    if (v.readyState >= 2) {
+      if ((await finder.detect(v)).length) { if (!seenAt) send("faceFirst"); seenAt = Date.now(); }
+      const now = !seenAt || Date.now() - seenAt < 4000;
+      if (now !== here) { here = now; send("face", now); }
+    }
+  } catch (e) { finder = null; here = true; send("face", true); send("faceError", e.name + ": " + e.message); }
+  looking = false;
+}
 window.shot = () => {
   if (v.readyState < 2) return "";
   const c = Object.assign(document.createElement("canvas"), { width: v.videoWidth, height: v.videoHeight });
@@ -43,5 +59,5 @@ async function start() {
     v.srcObject = s; await v.play(); last = null; send("camReady", s.getVideoTracks()[0].label);
   } catch (e) { send("camError", e.name + ": " + e.message); setTimeout(start, 30000); }
 }
-setInterval(tick, 500); start();
+setInterval(tick, 500); setInterval(look, 1000); start();
 </script>

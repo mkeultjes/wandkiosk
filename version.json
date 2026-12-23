@@ -1,9 +1,9 @@
 {
- "version": "1.20",
- "file": "WandKiosk-1.20.exe",
- "sha256": "5098e5330e352489ec4b562de56f146b92069bcc0832bb3ceb595f441a5f9e84",
+ "version": "1.21",
+ "file": "WandKiosk-1.21.exe",
+ "sha256": "0ab551c835cfa1a6ce795cb96499b5dad94a3db367d5bfb3405b54c8fa82bc0f",
  "notes": [
-  "Claude: Zurück ist jetzt ein Symbol"
+  "Claude: Mikrofon stumm, wenn die Kamera niemanden sieht"
  ],
  "ui": {
   "version": "1.20.4",
