@@ -1,9 +1,9 @@
 {
- "version": "1.21",
- "file": "WandKiosk-1.21.exe",
- "sha256": "0ab551c835cfa1a6ce795cb96499b5dad94a3db367d5bfb3405b54c8fa82bc0f",
+ "version": "1.22",
+ "file": "WandKiosk-1.22.exe",
+ "sha256": "2b8a9299e9d85d8f730fb8c95ac6c6d8bc5f0439920347b743e4a9f958c6973a",
  "notes": [
-  "Claude: Mikrofon stumm, wenn die Kamera niemanden sieht"
+  "Gesichtserkennung läuft jetzt selbst auf dem Gerät"
  ],
  "ui": {
   "version": "1.20.4",

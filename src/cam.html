@@ -1,4 +1,5 @@
 <!doctype html><meta charset="utf-8"><video id="v" muted playsinline width="32" height="24"></video>
+<script src="face.js"></script>
 <script>
 // Bewegungserkennung: vergleicht zweimal pro Sekunde ein 32×24-Graubild. Bilder verlassen diese Seite nur als
 // Kamerabild, wenn Home Assistant es mit Passwort abruft.
@@ -24,21 +25,22 @@ function tick() {
   }
   last = g;
 }
-// Ist jemand da? Gesichtserkennung von Windows, einmal pro Sekunde. Stummgeschaltet wird erst, wenn sie schon einmal
-// ein Gesicht gefunden hat – erkennt sie auf diesem Gerät nichts, bleibt das Mikrofon an.
-let finder = null, seenAt = 0, here = true, looking = false;
-try { finder = new FaceDetector({ fastMode: true, maxDetectedFaces: 1 }); } catch (e) { send("faceError", e.name + ": " + e.message); }
-async function look() {
-  if (!finder || looking) return;
-  looking = true;
+// Ist jemand da? Eigene Gesichtssuche (face.js), einmal pro Sekunde – die von Windows gibt es nicht auf jedem Gerät.
+// Stummgeschaltet wird erst, wenn schon einmal ein Gesicht gefunden wurde.
+const face = document.createElement("canvas"), fctx = face.getContext("2d", { willReadFrequently: true });
+let seenAt = 0, here = true, broken = false;
+function look() {
+  if (broken || v.readyState < 2 || !v.videoWidth) return;
   try {
-    if (v.readyState >= 2) {
-      if ((await finder.detect(v)).length) { if (!seenAt) send("faceFirst"); seenAt = Date.now(); }
-      const now = !seenAt || Date.now() - seenAt < 4000;
-      if (now !== here) { here = now; send("face", now); }
-    }
-  } catch (e) { finder = null; here = true; send("face", true); send("faceError", e.name + ": " + e.message); }
-  looking = false;
+    const w = face.width = 640, h = face.height = Math.round(640 * v.videoHeight / v.videoWidth);
+    fctx.drawImage(v, 0, 0, w, h);
+    const p = fctx.getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+    for (let i = 0; i < g.length; i++) g[i] = (2 * p[i * 4] + 7 * p[i * 4 + 1] + p[i * 4 + 2]) / 10;
+    // Zum ersten Erkennen und Wiederfinden reicht ein deutlicher Treffer, zum Dableiben ein schwacher
+    if (faceScore(g, w, h) > (here && seenAt ? 3 : 10)) { if (!seenAt) send("faceFirst"); seenAt = Date.now(); }
+    const now = !seenAt || Date.now() - seenAt < 4000;
+    if (now !== here) { here = now; send("face", now); }
+  } catch (e) { broken = true; here = true; send("face", true); send("faceError", e.name + ": " + e.message); }
 }
 window.shot = () => {
   if (v.readyState < 2) return "";

@@ -22,6 +22,7 @@ Bleibt die Seite weiß: "Neu laden" im Claude-Fenster antippen.
 Die Wandansicht (ab 1.10.1) zeigt nur das Sprachsymbol; "Normale Ansicht" zeigt claude.ai.
 Mit eingeschalteter Kamera (ab 1.21) ist das Mikrofon bei Claude stumm, solange einige
 Sekunden kein Gesicht zu sehen ist. Das Gespräch läuft dabei weiter.
+Gesichtssuche (ab 1.22): picojs, Copyright (c) 2013 Nenad Markus, MIT-Lizenz.
 Schrift Outfit: SIL Open Font License 1.1.
 Zahnrad unten rechts (ab 1.8): Updates, Neu laden, Bildschirm aus, Einstellungen.
 Steht dort "Update", gibt es eine neue Version.
