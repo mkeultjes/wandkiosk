@@ -6,12 +6,12 @@
   "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
-  "version": "1.24.2",
-  "file": "ui-1.24.2.json",
-  "sha256": "ea7c5072255db3661052ab44e41419b2fc9eca3f0fd5c5cf2dc5aa24092a5229",
+  "version": "1.24.3",
+  "file": "ui-1.24.3.json",
+  "sha256": "32b5dce3af0251ae23889cca763f779c8263393edae1ec9dc4a7ea5af616487f",
   "min": "1.24",
   "notes": [
-   "Die Haus-Seite im Stil des Kalenders"
+   "Claude: Protokoll meldet, wenn ein Knopf nicht gefunden wird"
   ]
  }
 }
