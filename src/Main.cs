@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.19.0.0")]
+[assembly: AssemblyVersion("1.20.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -389,7 +389,8 @@ namespace WandKiosk {
         var x = new Button { Text = t, Dock = d, Width = 190, FlatStyle = FlatStyle.Flat, BackColor = b, ForeColor = f, Font = new Font("Segoe UI", 15f), TabStop = false };
         x.FlatAppearance.BorderSize = 0; x.FlatAppearance.MouseDownBackColor = Color.White; return x;
       };
-      var close = btn("‹  Zurück", DockStyle.Left, Color.FromArgb(255, 194, 71), Color.FromArgb(28, 22, 4));
+      var close = btn("\uE72B", DockStyle.Left, Color.FromArgb(255, 194, 71), Color.FromArgb(28, 22, 4));
+      close.Width = 96; close.Font = new Font("Segoe MDL2 Assets", 20f); close.AccessibleName = "Zurück";
       // Lautsprecher-Symbol aus der Windows-Symbolschrift: E767 = Ton an, E74F = stumm
       var sound = btn("\uE767", DockStyle.Right, Color.FromArgb(33, 53, 64), Color.FromArgb(244, 247, 248));
       sound.Width = 96; sound.Font = new Font("Segoe MDL2 Assets", 20f); sound.AccessibleName = "Ton aus";
