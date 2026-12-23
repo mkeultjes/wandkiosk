@@ -25,7 +25,7 @@
     setScreenBrightness: (v) => { level = Math.max(0, Math.min(255, Math.round(v))); send("brightness", level); },
   };
   // Seiten durchwischen: löst die Pfeile von Ambiframe aus (nach links = nächste Seite)
-  const KEEP = ["pip", "mcard", "notice", "alarm", "chip", "qmenu", "pbox", "wk-sheet", "hcenter", "leaflet-container"];
+  const KEEP = ["pip", "mcard", "notice", "alarm", "chip", "qmenu", "pbox", "wk-sheet", "wk-modal", "hcenter", "leaflet-container"];
   let from = null, swiped = 0;
   // sonst blättert der Browser beim Wischen nach rechts in seinem Verlauf zurück
   const still = () => document.documentElement && document.documentElement.style.setProperty("overscroll-behavior", "none", "important");
@@ -60,7 +60,7 @@
   }, true);
   // Meldung in Ambiframe antippen: Artikel in WandKiosk lesen, danach zurück zur Nachrichtenseite
   window.addEventListener("pointerdown", () => { down = Date.now(); }, true);
-  const OPEN = ".wk-sheet,.qmenu,.pbox,.alarm,.notice,.hcenter,.ask,.mcard,.pip,.camfull";
+  const OPEN = ".wk-sheet,.wk-modal,.qmenu,.pbox,.alarm,.notice,.hcenter,.ask,.mcard,.pip,.camfull";
   function openArticle(e) {
     if (Date.now() - down > 600) return; // langes Drücken öffnet das Menü von Ambiframe
     const path = e.composedPath(), news = path.find((n) => n.tagName === "AF-NEWS");

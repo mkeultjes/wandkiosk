@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.7.0.0")]
+[assembly: AssemblyVersion("1.8.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -133,7 +133,7 @@ namespace WandKiosk {
       idle.Tick += (s, e) => { if (reader != null && (DateTime.Now - readAt).TotalMinutes >= 5) CloseArticle(); };
       idle.Tick += (s, e) => { if (cfg.Motion && camReady && cfg.OffMinutes > 0 && screenOn && !dialogOpen && (DateTime.Now - lastActive).TotalMinutes >= cfg.OffMinutes) SetScreen(false); };
       idle.Start();
-      updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; UpdateNow(false); } };
+      updates.Tick += (s, e) => { if (cfg.AutoUpdate && DateTime.Now.Hour >= 3 && DateTime.Now.Hour < 5 && (DateTime.Now - lastCheck).TotalHours > 12) { lastCheck = DateTime.Now; lastLook = DateTime.MinValue.AddDays(1); offer = null; offerUi = null; UpdateNow(false); } else if ((DateTime.Now - lastLook).TotalHours > 6) LookQuietly(); };
       updates.Start();
       SystemEvents.DisplaySettingsChanged += (s, e) => UI(() => Bounds = Screen.PrimaryScreen.Bounds);
       SystemEvents.PowerModeChanged += (s, e) => { if (e.Mode == PowerModes.Resume) UI(() => { KeepAwake(); SetScreen(true); Home(); }); };
@@ -171,35 +171,95 @@ namespace WandKiosk {
     bool ready;
     void Ready() {
       if (ready) return; ready = true;
+      if (lastLook == DateTime.MinValue) { lastLook = DateTime.Now; Later(async () => { await Task.Delay(20000); LookQuietly(); }); }
       try { Program.NewUpdater().ReportReady(); } catch (Exception x) { Config.Log("Update: " + x.Message); }
-      if (Program.Updated) Later(() => Tell("Auf Version " + Program.Version.ToString(2) + " aktualisiert", -2, 5));
+      if (Program.Updated) { Program.Updated = false; Later(() => Tell("Auf Version " + Program.Version.ToString(2) + " aktualisiert", -2, 5)); }
     }
     async void Healthy() { await Task.Delay(15000); Ready(); try { Program.NewUpdater().ReportHealthy(); } catch (Exception x) { Config.Log("Update: " + x.Message); } }
-    async void UpdateNow(bool ask) {
+    // ── Update ── offer = neues Programm, offerUi = nur neue Oberfläche; das Fenster in Ambiframe zeigt den Stand
+    Release offer; UiRelease offerUi; string state = "idle"; int percent; DateTime lastLook = DateTime.MinValue;
+    Dictionary<string, string> ui; Version uiVersion = Program.Version;
+    static string Short(Version v) { return v.Build > 0 ? v.ToString(3) : v.ToString(2); }
+    string NewVersion { get { return offer != null ? offer.version : offerUi != null ? offerUi.version : ""; } }
+    void LoadUi() { Version v; ui = Program.NewUpdater().LoadUi(out v); uiVersion = ui == null ? Program.Version : v; }
+    void Post(object o) { if (web != null && web.CoreWebView2 != null) web.CoreWebView2.PostWebMessageAsJson(new JavaScriptSerializer().Serialize(o)); }
+    void SetState(string x, int p = 0) {
+      state = x; percent = p;
+      Post(new { update = new { state, percent, current = Short(uiVersion), version = NewVersion, notes = (offer != null ? offer.notes : offerUi != null ? offerUi.notes : null) ?? new string[0] } });
+    }
+    async Task Look() {
+      lastLook = DateTime.Now;
+      var u = Program.NewUpdater(); Release r = null; UiRelease x = null; var have = uiVersion;
+      var all = await Task.Run(() => { var a = u.Fetch(); r = u.Check(a); if (r == null) x = u.CheckUi(a, have); return a; });
+      offer = r; offerUi = x;
+    }
+    async void LookQuietly() {
+      if (updating) return;
+      updating = true;
+      try { await Look(); SetState(NewVersion != "" ? "available" : "idle"); } catch (Exception x) { Config.Log("Update: " + x.Message); } finally { updating = false; }
+    }
+    async void LookNow() {
+      if (updating) return;
+      updating = true; SetState("checking");
+      try { await Task.WhenAll(Look(), Task.Delay(700)); SetState(NewVersion != "" ? "available" : "latest"); }
+      catch (Exception x) { Config.Log("Update: " + x.Message); SetState("error"); } finally { updating = false; }
+    }
+    async Task<Image> LastImage() {
+      if (!screenOn) return null;
+      Image last = new Bitmap(Width, Height); // schlimmstenfalls schwarz mit Meldung
+      try {
+        var ms = new MemoryStream(); var shot = web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
+        if (await Task.WhenAny(shot, Task.Delay(4000)) == shot) { await shot; last = Image.FromStream(ms); }
+      } catch (Exception x) { Config.Log("Vorhang: " + x.Message); }
+      return last;
+    }
+    // pills: Meldungen unten zeigen, wenn der Anstoß nicht aus dem Fenster in Ambiframe kam
+    async void UpdateNow(bool pills) {
       if (updating) return;
       updating = true;
       try {
-        var u = Program.NewUpdater();
-        if (ask) Tell("Suche nach Updates …", -1, 0);
-        var r = await Task.Run(() => u.Check());
-        if (r == null) { if (ask) Tell("Version " + Program.Version.ToString(2) + " ist aktuell", -2, 4); return; }
-        var f = await Task.Run(() => u.Download(r, p => { if (ask) UI(() => { if (updating && !leaving) Tell("Version " + r.version + " wird geladen", p, 0); }); }));
-        if (dialogOpen) { pill.Hush(); return; }
-        CloseArticle(); pillSeq++; pill.Hush();
-        Image last = null;
-        if (screenOn) try {
-          last = new Bitmap(Width, Height); // schlimmstenfalls schwarz mit Meldung
-          var ms = new MemoryStream(); var shot = web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, ms);
-          if (await Task.WhenAny(shot, Task.Delay(4000)) == shot) { await shot; last = Image.FromStream(ms); }
-        } catch (Exception x) { Config.Log("Vorhang: " + x.Message); }
-        leaving = true;
-        Config.Log("Update auf " + r.version + " wird installiert");
-        Program.InstallUpdate(this, f, r.version, last, !screenOn);
+        if (pills) Tell("Suche nach Updates …", -1, 0);
+        if (pills || NewVersion == "") await Look();
+        if (NewVersion == "") { SetState("latest"); if (pills) Tell("Version " + Short(uiVersion) + " ist aktuell", -2, 4); return; }
+        var v = NewVersion; SetState("loading");
+        if (offer == null) { await ChangeUi(offerUi); return; }
+        var r = offer; int shown = -1;
+        var f = await Task.Run(() => Program.NewUpdater().Download(r, p => { if (p == shown) return; shown = p; UI(() => { if (!updating || leaving) return; SetState("loading", p); if (pills) Tell("Version " + v + " wird geladen", p, 0); }); }));
+        if (dialogOpen) { pill.Hush(); SetState("available"); return; }
+        CloseArticle(); pillSeq++; pill.Hush(); leaving = true; SetState("done");
+        await Task.Delay(400);
+        var last = await LastImage();
+        Config.Log("Update auf " + v + " wird installiert");
+        Program.InstallUpdate(this, f, v, last, !screenOn);
       } catch (Exception x) {
         leaving = false;
-        Config.Log("Update: " + x.Message);
-        if (ask) Tell("Update hat nicht geklappt, bitte später noch einmal", -2, 6);
+        Config.Log("Update: " + x.Message); SetState("error");
+        if (pills) Tell("Update hat nicht geklappt, bitte später noch einmal", -2, 6);
       } finally { updating = false; }
+    }
+    // Neue Oberfläche: WandKiosk läuft weiter, nur Ambiframe lädt hinter dem stehenden Bild neu
+    async Task ChangeUi(UiRelease u) {
+      var up = Program.NewUpdater(); bool worked = ready;
+      await Task.Run(() => up.InstallUi(u));
+      CloseArticle(); pillSeq++; pill.Hush(); SetState("done");
+      await Task.Delay(400);
+      var last = await LastImage(); Curtain cover = null;
+      if (last != null) cover = Curtain.Show(Bounds, last, "Version " + u.version + " wird eingerichtet …");
+      try {
+        LoadUi(); bool ok = await Reload();
+        if (!ok && worked) {
+          Config.Log("Oberfläche " + u.version + " startet nicht richtig, zurück");
+          if (cover != null) cover.Say("Zurück zur vorigen Version …");
+          up.DropUi(u.version); LoadUi(); await Reload();
+        } else ok = true;
+        offerUi = null; SetState(ok ? "idle" : "error");
+        Later(() => Tell(ok ? "Auf Version " + u.version + " aktualisiert" : "Update hat nicht geklappt, alles bleibt wie vorher", -2, 5));
+      } finally { if (cover != null) cover.Lift(); }
+    }
+    async Task<bool> Reload() {
+      await InstallBridge(); ready = false; Home();
+      for (int i = 0; i < 300 && !ready; i++) await Task.Delay(100);
+      return ready;
     }
 
     async Task StartWeb() {
@@ -225,6 +285,7 @@ namespace WandKiosk {
         if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.BrowserProcessExited) UI(Restart);
         else if (a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessExited || a.ProcessFailedKind == CoreWebView2ProcessFailedKind.RenderProcessUnresponsive) UI(() => retry.Start());
       };
+      LoadUi();
       await InstallBridge();
       Home();
       await Camera();
@@ -269,9 +330,10 @@ namespace WandKiosk {
       var js = Resource("bridge.js") + "\n" + Resource("dock.js");
       js = js.Replace("__ORIGIN__", j.Serialize(Origin(cfg.Url))).Replace("__LEVEL__", cfg.Brightness.ToString())
              .Replace("__ID__", j.Serialize(cfg.DeviceId)).Replace("__NAME__", j.Serialize(cfg.Name));
+      js = js.Replace("__VERSION__", j.Serialize(Short(uiVersion)));
       scriptId = await c.AddScriptToExecuteOnDocumentCreatedAsync(js);
     }
-    static string Resource(string n) { using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(n))) return r.ReadToEnd(); }
+    string Resource(string n) { if (ui != null && ui.ContainsKey(n)) return ui[n]; using (var r = new StreamReader(Assembly.GetExecutingAssembly().GetManifestResourceStream(n))) return r.ReadToEnd(); }
     static string Origin(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) ? u.GetLeftPart(UriPartial.Authority) : ""; }
     static bool IsWeb(string url) { Uri u; return Uri.TryCreate(url, UriKind.Absolute, out u) && (u.Scheme == "http" || u.Scheme == "https"); }
 
@@ -299,6 +361,8 @@ namespace WandKiosk {
       else if (cmd == "touch") lastActive = DateTime.Now;
       else if (cmd == "hello") TellBrightness();
       else if (cmd == "ready") Ready();
+      else if (cmd == "update") { var x = m["value"] as string; if (x == "check") LookNow(); else if (x == "install") UpdateNow(false); else if (x == "state") SetState(state, percent); }
+      else if (cmd == "reload") UI(Home);
       else if (cmd == "article") {
         var v = m["value"] as Dictionary<string, object>;
         if (v != null && IsWeb(v["url"] as string)) UI(() => OpenArticle((string)v["url"], v["source"] as string));
@@ -424,7 +488,7 @@ namespace WandKiosk {
       var disk = new DriveInfo(Path.GetPathRoot(Environment.SystemDirectory));
       var d = new Dictionary<string, object> {
         { "deviceID", cfg.DeviceId }, { "deviceName", cfg.Name }, { "deviceManufacturer", "Lenovo" }, { "deviceModel", "WandKiosk (Windows)" },
-        { "appVersionName", Program.Version.ToString(3) }, { "Mac", mac }, { "ip4", local.ToString() }, { "hostname4", local.ToString() },
+        { "appVersionName", Short(uiVersion) }, { "Mac", mac }, { "ip4", local.ToString() }, { "hostname4", local.ToString() },
         { "plugged", p.PowerLineStatus == PowerLineStatus.Online }, { "screenOn", screenOn },
         { "kioskMode", true }, { "kioskLocked", false }, { "maintenanceMode", false }, { "isInScreensaver", false }, { "isDeviceAdmin", false },
         { "currentPage", OnUI(() => web != null && web.CoreWebView2 != null ? web.CoreWebView2.Source : "") },

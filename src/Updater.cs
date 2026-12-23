@@ -1,6 +1,7 @@
 // Automatische Updates: version.json aus dem GitHub-Repository lesen, neue Version laden, Prüfsumme vergleichen,
 // Programmdatei tauschen. Meldet sich die neue Version nicht als gesund, kommt die alte zurück.
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Security.Cryptography;
@@ -9,7 +10,9 @@ using System.Threading;
 using System.Web.Script.Serialization;
 
 namespace WandKiosk {
-  public class Release { public string version = ""; public string file = ""; public string sha256 = ""; }
+  /// <summary>ui = nur die Oberfläche (Leiste, Listen, Wischen …); sie lässt sich im Betrieb austauschen. min = dafür nötige Programmversion.</summary>
+  public class UiRelease { public string version = ""; public string file = ""; public string sha256 = ""; public string min = ""; public string[] notes = new string[0]; }
+  public class Release { public string version = ""; public string file = ""; public string sha256 = ""; public string[] notes = new string[0]; public UiRelease ui = null; }
 
   public class Updater {
     public const string Source = "https://raw.githubusercontent.com/mkeultjes/wandkiosk/main/";
@@ -22,20 +25,58 @@ namespace WandKiosk {
     public string HealthyFile { get { return Path.Combine(dir, "healthy.txt"); } }
 
     /// <summary>Neuere Version oder null. Eine Version, die hier schon gescheitert ist, wird übersprungen.</summary>
-    public Release Check() {
+    public Release Check() { return Check(Fetch()); }
+    public Release Check(Release r) { return IsNewer(r) ? r : null; }
+    public Release Fetch() {
       var r = new JavaScriptSerializer().Deserialize<Release>(System.Text.Encoding.UTF8.GetString(Get("version.json?t=" + DateTime.UtcNow.Ticks, 10000)));
       Version v;
       if (r == null || !Version.TryParse(r.version, out v)) throw new InvalidDataException("version.json ist ungültig");
-      if (v <= current) return null;
-      if (!Regex.IsMatch(r.file ?? "", @"^[A-Za-z0-9][A-Za-z0-9._-]*\.exe$") || !Regex.IsMatch(r.sha256 ?? "", "^[0-9a-fA-F]{64}$")) throw new InvalidDataException("version.json ist unvollständig");
-      if (File.Exists(BlockedFile) && File.ReadAllText(BlockedFile).Trim() == r.version) return null;
       return r;
     }
+    static bool Complete(string file, string sha, string ext) { return Regex.IsMatch(file ?? "", @"^[A-Za-z0-9][A-Za-z0-9._-]*\." + ext + "$") && Regex.IsMatch(sha ?? "", "^[0-9a-fA-F]{64}$"); }
+    static bool Blocked(string f, string version) { return File.Exists(f) && File.ReadAllText(f).Trim() == version; }
+    bool IsNewer(Release r) {
+      if (new Version(r.version) <= current) return false;
+      if (!Complete(r.file, r.sha256, "exe")) throw new InvalidDataException("version.json ist unvollständig");
+      return !Blocked(BlockedFile, r.version);
+    }
+
+    // ── Oberfläche ── gleiche Prüfungen wie beim Programm, liegt als ui.json neben den Updates
+    public static readonly string[] UiParts = { "bridge.js", "dock.js", "article.js" };
+    string UiFile { get { return Path.Combine(dir, "ui.json"); } }
+    string UiBlockedFile { get { return Path.Combine(dir, "ui-blocked.txt"); } }
+    public UiRelease CheckUi(Release r, Version installed) {
+      Version v, min;
+      if (r == null || r.ui == null || !Version.TryParse(r.ui.version, out v) || !Version.TryParse(r.ui.min, out min)) return null;
+      if (v <= installed || v <= current || current < min || Blocked(UiBlockedFile, r.ui.version)) return null;
+      if (!Complete(r.ui.file, r.ui.sha256, "json")) throw new InvalidDataException("version.json ist unvollständig");
+      return r.ui;
+    }
+    public void InstallUi(UiRelease u) {
+      var data = Get(u.file, 1000000);
+      if (!Hash(data).Equals(u.sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Prüfsumme stimmt nicht");
+      Version v; var d = Parse(System.Text.Encoding.UTF8.GetString(data), out v);
+      if (d == null || v != new Version(u.version)) throw new InvalidDataException("Oberfläche ist unvollständig");
+      Directory.CreateDirectory(dir); File.WriteAllBytes(UiFile, data);
+    }
+    /// <summary>Installierte Oberfläche, falls neuer als die im Programm eingebaute, sonst null.</summary>
+    public Dictionary<string, string> LoadUi(out Version version) {
+      version = null;
+      try { if (!File.Exists(UiFile)) return null; var d = Parse(File.ReadAllText(UiFile), out version); if (d != null && version > current) return d; } catch (Exception) { }
+      version = null; return null;
+    }
+    public void DropUi(string version) { Directory.CreateDirectory(dir); File.WriteAllText(UiBlockedFile, version); if (File.Exists(UiFile)) File.Delete(UiFile); }
+    static Dictionary<string, string> Parse(string json, out Version v) {
+      v = null; var d = new JavaScriptSerializer().Deserialize<Dictionary<string, string>>(json);
+      if (d == null || !d.ContainsKey("version") || !Version.TryParse(d["version"], out v)) return null;
+      foreach (var p in UiParts) if (!d.ContainsKey(p) || string.IsNullOrEmpty(d[p])) return null;
+      return d;
+    }
+    static string Hash(byte[] data) { using (var h = SHA256.Create()) return BitConverter.ToString(h.ComputeHash(data)).Replace("-", ""); }
 
     public string Download(Release r, Action<int> progress = null) {
       var data = Get(r.file, MaxBytes, progress);
-      string hash; using (var h = SHA256.Create()) hash = BitConverter.ToString(h.ComputeHash(data)).Replace("-", "");
-      if (!hash.Equals(r.sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Prüfsumme stimmt nicht");
+      if (!Hash(data).Equals(r.sha256, StringComparison.OrdinalIgnoreCase)) throw new InvalidDataException("Prüfsumme stimmt nicht");
       Directory.CreateDirectory(dir);
       var f = Path.Combine(dir, "neu.exe"); File.WriteAllBytes(f, data); return f;
     }

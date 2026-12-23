@@ -3,7 +3,8 @@
 (() => {
   if (window.top !== window || location.origin !== __ORIGIN__) return;
   const HOLD = 180e3; // so lange bleibt eine Seite nach der letzten Berührung stehen
-  let d = null, root = null, dock = null, sheet = null, pinned = false, touched = 0, allow = false;
+  const send = (cmd, value) => window.chrome.webview.postMessage(JSON.stringify({ cmd, value }));
+  let d = null, root = null, dock = null, sheet = null, modal = null, pinned = false, touched = 0, allow = false;
   const el = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; return n; };
   const find = (n, tag) => { for (const c of n.children || []) { if (c.tagName === tag) return c; const f = (c.shadowRoot && find(c.shadowRoot, tag)) || find(c, tag); if (f) return f; } };
   const idle = () => Date.now() - touched;
@@ -26,12 +27,12 @@
   // ── Stehen bleiben ──
   function held() {
     const p = current();
-    if (sheet) return true;
+    if (sheet || modal) return true;
     if (pinned && p && !open(p) && idle() > HOLD) { pinned = false; draw(); }
     return pinned || idle() < HOLD;
   }
   function attach(x) {
-    d = x; root = d.shadowRoot; dock = null; sheet = null;
+    d = x; root = d.shadowRoot; dock = null; sheet = null; modal = null;
     const next = d.next;
     d.next = function () {
       if (!held()) return next.call(d);
@@ -55,14 +56,17 @@
     if (sheet && sheet.parentNode !== stage) stage.appendChild(sheet);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot) for (const t of p.shadowRoot.querySelectorAll("af-todo")) plus(t);
     if (sheet && idle() > HOLD) close();
+    if (modal && modal.parentNode !== stage) stage.appendChild(modal);
+    if (modal && idle() > HOLD && upd.state !== "loading") shut();
     draw();
   }
   let drawn = "";
+  const left = () => (!pinned && idle() < HOLD ? Math.ceil((HOLD - idle()) / 60e3) : 0);
   function draw() {
     if (!dock || !root) return;
     const p = current(), list = pages(), free = !!root.querySelector("button.nav");
     dock.classList.toggle("off", !free || !!sheet || (p && night(p) && idle() > 10e3));
-    const key = JSON.stringify([list.map((x) => [x.id, x.name]), p && p.id, pinned]);
+    const key = JSON.stringify([list.map((x) => [x.id, x.name]), p && p.id, pinned, news(), left()]);
     if (key === drawn && dock.childNodes.length) return;
     drawn = key; dock.textContent = "";
     const row = el("div", "wk-pages"); dock.appendChild(row);
@@ -70,8 +74,54 @@
       const b = el("button", p && p.id === x.id ? "on" : "", x.name);
       b.addEventListener("click", () => { d.showPage(x.id); setTimeout(draw, 60); }); row.appendChild(b);
     }
-    const k = el("button", "wk-pin" + (pinned ? " on" : "")); k.innerHTML = PIN; k.appendChild(el("span", "", pinned ? "Bleibt hier" : "Hier bleiben"));
-    k.addEventListener("click", () => { pinned = !pinned; if (!pinned) touched = 0; draw(); }); dock.appendChild(k);
+    const k = el("button", "wk-pin" + (pinned ? " on" : "")); k.innerHTML = PIN; k.appendChild(el("span", "", pinned ? "Bleibt hier" : "Hier bleiben")); if (left()) k.appendChild(el("i", "", "noch " + left() + " min"));
+    k.addEventListener("click", () => { pinned = !pinned; if (!pinned) touched = 0; draw(); });
+    const g = el("button", "wk-gear" + (news() ? " new" : "")); g.innerHTML = GEAR; g.setAttribute("aria-label", "WandKiosk");
+    if (news()) g.insertBefore(el("span", "", "Update"), g.firstChild);
+    g.addEventListener("click", menu);
+    const side = el("div", "wk-side"); side.append(k, g); dock.appendChild(side);
+  }
+
+  // ── Fenster „WandKiosk“ ── Updates und die paar Dinge, für die man sonst die Einstellungen bräuchte
+  const GEAR = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 15.5A3.5 3.5 0 1 1 12 8.5a3.5 3.5 0 0 1 0 7M19.430 12.970a7.800 7.800 0 0 0 0-1.940l2.110-1.630a.5.5 0 0 0 .12-.64l-2-3.460a.5.5 0 0 0-.61-.22l-2.490 1a7.300 7.300 0 0 0-1.690-.98l-.37-2.650A.5.500 0 0 0 14 2h-4a.5.500 0 0 0-.5.450l-.37 2.650c-.61.250-1.170.580-1.690.980l-2.490-1a.5.500 0 0 0-.61.220l-2 3.460a.5.500 0 0 0 .12.640l2.110 1.630a7.800 7.800 0 0 0 0 1.940l-2.110 1.630a.5.500 0 0 0-.12.640l2 3.460c.12.220.39.300.61.220l2.490-1c.52.400 1.080.730 1.690.980l.37 2.650c.04.250.250.450.5.450h4c.250 0 .460-.2.500-.45l.37-2.650a7.300 7.300 0 0 0 1.690-.98l2.490 1c.22.080.490 0 .61-.22l2-3.460a.5.500 0 0 0-.12-.64z"/></svg>';
+  let upd = { state: "idle", current: __VERSION__, version: "", notes: [], percent: 0 };
+  const news = () => ["available", "loading"].includes(upd.state);
+  window.chrome.webview.addEventListener("message", (e) => {
+    if (!e.data || !e.data.update) return;
+    upd = e.data.update;
+    if (upd.state === "done") shut(); else if (modal) paintModal();
+    draw();
+  });
+  function shut() { if (!modal) return; const m = modal; modal = null; m.classList.add("bye"); setTimeout(() => m.remove(), 200); draw(); }
+  function menu() {
+    if (modal) return;
+    modal = el("div", "wk-modal"); modal.addEventListener("click", (e) => { e.stopPropagation(); if (e.target === modal) shut(); });
+    root.querySelector(".stage").appendChild(modal); paintModal(); draw();
+  }
+  function paintModal() {
+    const card = el("div", "wk-card"), head = el("div", "wk-title"), x = el("button", "wk-x", "×"), box = el("div", "wk-upd"), s = upd.state;
+    x.setAttribute("aria-label", "Schließen"); x.addEventListener("click", shut); head.append(el("b", "", "WandKiosk " + upd.current), x);
+    const go = (t, main, f) => { const b = el("button", main ? "wk-main" : "wk-soft", t); b.addEventListener("click", f); return b; };
+    const ask = (v) => () => { upd = { ...upd, state: v === "install" ? "loading" : "checking", percent: 0 }; paintModal(); send("update", v); };
+    if (s === "available") {
+      box.append(el("h3", "", "Version " + upd.version + " ist da"));
+      if ((upd.notes || []).length) { const l = el("ul"); for (const n of upd.notes.slice(0, 5)) l.appendChild(el("li", "", n)); box.appendChild(l); }
+      const r = el("div", "wk-row2"); r.append(go("Jetzt aktualisieren", true, ask("install")), go("Später", false, shut)); box.appendChild(r);
+    } else if (s === "loading" || s === "checking") {
+      box.append(el("h3", "", s === "loading" ? "Version " + upd.version + " wird geladen" : "Suche nach Updates …"));
+      const b = el("div", "wk-bar" + (upd.percent ? "" : " run")), i = el("i"); if (upd.percent) i.style.width = upd.percent + "%"; b.appendChild(i); box.appendChild(b);
+    } else {
+      box.append(el("h3", "", s === "latest" ? "Du hast die neueste Version" : s === "error" ? "Das Update hat nicht geklappt" : "Updates"));
+      box.append(el("p", "", s === "error" ? "Prüfe das WLAN und versuche es noch einmal." : "WandKiosk sucht auch von selbst danach."));
+      const r = el("div", "wk-row2"); r.append(go(s === "error" ? "Noch einmal versuchen" : "Nach Updates suchen", s === "error", ask("check"))); box.appendChild(r);
+    }
+    const more = el("div", "wk-more");
+    more.append(
+      go("Neu laden", false, () => { shut(); send("reload"); }),
+      go("Bildschirm aus", false, () => { shut(); setTimeout(() => send("screenOff"), 250); }),
+      go("Home Assistant", false, () => { shut(); allow = true; if (d.openControl) d.openControl(); allow = false; }),
+      go("Einstellungen", false, () => { shut(); send("menu"); }));
+    card.append(head, box, more); modal.textContent = ""; modal.appendChild(card);
   }
 
   // ── Listen ──
@@ -215,9 +265,34 @@
 .wk-pages button.on::after{content:"";position:absolute;left:20px;right:20px;bottom:6px;height:4px;border-radius:2px;background:var(--af-accent)}
 .wk-pages button:active{color:var(--af-accent)}
 .wk-pin{display:flex;align-items:center;gap:8px;padding:0 16px!important;margin:4px 0 6px;border-radius:12px;color:var(--af-ink-2)!important}
+.wk-pin i{font-style:normal;font-size:17px;opacity:.7;font-variant-numeric:tabular-nums}
 .wk-pin svg{width:20px;height:20px}
 .wk-pin.on{background:var(--af-accent)!important;color:#1c1604!important}
-.wk-pin:active{opacity:.6}
+.wk-pin:active,.wk-gear:active{opacity:.6}
+.wk-side{display:flex;align-items:stretch;gap:6px}
+.wk-gear{display:flex;align-items:center;gap:8px;padding:0 12px!important;margin:4px 0 6px;border-radius:12px;color:var(--af-ink-2)!important}
+.wk-gear svg{width:24px;height:24px}
+.wk-gear.new{color:var(--af-accent)!important}
+.wk-modal{position:absolute;inset:0;z-index:52;display:grid;place-items:center;background:rgba(4,14,20,.62);font:400 24px/1.35 var(--af-sans);color:#f4f7f8;animation:wk-fade .2s}
+.wk-modal.bye{opacity:0;transition:opacity .2s}
+@keyframes wk-fade{from{opacity:0}}
+.wk-modal button{border:0;font:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation;height:64px;border-radius:16px;padding:0 26px;color:#f4f7f8;background:rgba(255,255,255,.1)}
+.wk-card{width:760px;box-sizing:border-box;background:#12303e;border-radius:28px;padding:28px 36px 36px}
+.wk-title{display:flex;justify-content:space-between;align-items:center;margin-right:-14px}
+.wk-title b{font-weight:400;color:#a9bbc4}
+.wk-modal .wk-x{background:none;font-size:36px;width:64px;padding:0;color:#a9bbc4}
+.wk-upd h3{font:500 38px/1.2 var(--af-sans);margin:10px 0 12px}
+.wk-upd p{margin:0;color:#a9bbc4}
+.wk-upd ul{margin:0;padding:0 0 0 24px;color:#d5dfe3}
+.wk-upd li{margin:6px 0}
+.wk-row2{display:flex;gap:12px;margin-top:24px}
+.wk-modal .wk-main{background:#ffc247;color:#1c1604;font-weight:500}
+.wk-modal button:active{background:#fff;color:#0c202b}
+.wk-bar{height:8px;border-radius:4px;background:rgba(255,255,255,.14);margin:28px 0 30px;overflow:hidden}
+.wk-bar i{display:block;height:100%;border-radius:4px;background:#ffc247;transition:width .2s}
+.wk-bar.run i{width:28%;animation:wk-run 1.4s ease-in-out infinite alternate}
+@keyframes wk-run{to{transform:translateX(257%)}}
+.wk-more{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:32px;padding-top:28px;border-top:1px solid rgba(255,255,255,.14)}
 .wk-sheet{position:absolute;inset:0;z-index:50;background:#0c202b;color:#f4f7f8;font:400 26px/1.2 var(--af-sans);display:grid;grid-template:88px 1fr/500px 1fr;column-gap:36px;padding:24px 44px 24px;box-sizing:border-box;animation:wk-in .25s ease-out}
 @keyframes wk-in{from{opacity:0;transform:translateY(24px)}}
 .wk-head{grid-column:1/3;display:flex;gap:28px;align-items:flex-start}
@@ -258,4 +333,5 @@
 .wk-keys button.on{background:#f4f7f8!important;color:#0c202b}
 .wk-keys button:active{background:#ffc247!important;color:#1c1604}`;
   setInterval(tidy, 1000);
+  send("update", "state");
 })();

@@ -8,3 +8,8 @@ Einrichtung: siehe `LIESMICH.txt`. `version.json` nennt die aktuelle Version, di
 installierte Geräte lesen sie nachts und aktualisieren sich selbst.
 
 Enthält Microsoft.Web.WebView2 (Copyright Microsoft Corporation). Kein Produkt von Fully Kiosk oder Home Assistant.
+
+## Aufbau der Updates
+
+`version.json` nennt das Programm (`file`) und die Oberfläche (`ui`). Die Oberfläche (`src/bridge.js`, `src/dock.js`,
+`src/article.js`) tauscht WandKiosk im laufenden Betrieb aus, das Programm selbst startet dafür nicht neu.

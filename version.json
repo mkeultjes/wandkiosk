@@ -1,1 +1,18 @@
-{"version":"1.7","file":"WandKiosk-1.7.exe","sha256":"e4492bdbea7c56ff01648e2c3e790c4f45fb12472fdca5f2d6162c0b55edaed1"}
+{
+ "version": "1.8",
+ "file": "WandKiosk-1.8.exe",
+ "sha256": "40134230b5bf7d8979875bd9e61a1febbcbe461b65fa8d2b3c9523cfca8a9b79",
+ "notes": [
+  "Updates direkt in Ambiframe: Zahnrad unten rechts",
+  "Neue Funktionen kommen meist, ohne dass WandKiosk neu startet"
+ ],
+ "ui": {
+  "version": "1.8.1",
+  "file": "ui-1.8.1.json",
+  "sha256": "c56e076b5e7dc529ffe2350ecb681a624a371212657659c2e21dc539828c0bae",
+  "min": "1.8",
+  "notes": [
+   "„Hier bleiben“ zeigt, wie viele Minuten die Seite noch stehen bleibt"
+  ]
+ }
+}
