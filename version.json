@@ -1,9 +1,9 @@
 {
- "version": "1.23",
- "file": "WandKiosk-1.23.exe",
- "sha256": "9d3a735316c087a29d8aee34ea42cc382298a4630923d2bf5f7b29a635850418",
+ "version": "1.24",
+ "file": "WandKiosk-1.24.exe",
+ "sha256": "4bb5db4a6861ac3e278c079dc7b4031f2387edccaee5c9fdd493101d0165ffdb",
  "notes": [
-  "Claude-Knopf nur noch mit Entwickleroptionen (Einstellungen)"
+  "Neuer Knopf „ChatGPT“ mit Sprachchat"
  ],
  "ui": {
   "version": "1.22.2",

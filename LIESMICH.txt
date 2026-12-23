@@ -16,6 +16,8 @@ BEDIENEN
 Blättern: mit dem Finger nach links oder rechts wischen (Pfeile in Ambiframe
 eingeschaltet lassen).
 Claude (ab 1.23 nur mit dem Haken "Entwickleroptionen" in den Einstellungen):
+ChatGPT (ab 1.24): Knopf in der Leiste öffnet chatgpt.com. Einmal anmelden, dann
+den Sprachmodus antippen. "Zurück" schließt das Fenster.
 Claude (ab 1.9): Knopf in der Leiste öffnet claude.ai. Einmal anmelden, dann im Chat das
 Wellen-Symbol antippen und sprechen. Das Mikrofon ist nur für claude.ai und nur bei
 geöffnetem Fenster frei. Windows: Einstellungen > Datenschutz > Mikrofon > Desktop-Apps erlauben.

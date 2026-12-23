@@ -20,7 +20,7 @@ using Microsoft.Web.WebView2.WinForms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("WandKiosk")]
-[assembly: AssemblyVersion("1.23.0.0")]
+[assembly: AssemblyVersion("1.24.0.0")]
 [assembly: System.Runtime.Versioning.TargetFramework(".NETFramework,Version=v4.7.2", FrameworkDisplayName = ".NET Framework 4.7.2")]
 
 namespace WandKiosk {
@@ -387,13 +387,15 @@ namespace WandKiosk {
         if (v != null && IsWeb(v["url"] as string)) UI(() => OpenArticle((string)v["url"], v["source"] as string, false));
       }
       else if (cmd == "claude") UI(() => OpenArticle(Claude + "/new", "Claude", true));
+      else if (cmd == "chatgpt") UI(() => OpenArticle(Gpt + "/", "ChatGPT", true));
     }
 
     // ── Artikel lesen ── eigener Browser über der Anzeige, ohne Zugriff auf die Funktionen von WandKiosk
-    const string Claude = "https://claude.ai";
+    const string Claude = "https://claude.ai", Gpt = "https://chatgpt.com";
     async void OpenArticle(string url, string source, bool talk) {
       if (reader != null || env == null || dialogOpen) return;
       lastActive = readAt = DateTime.Now; readMinutes = talk ? 10 : 5;
+      var home = Origin(url); // bei einem Sprachchat: nur diese Seite bekommt das Mikrofon
       var box = reader = new Panel { Dock = DockStyle.Fill, BackColor = Color.FromArgb(12, 32, 43) };
       var bar = new Panel { Dock = DockStyle.Top, Height = 72, BackColor = Color.FromArgb(12, 32, 43) };
       var info = new Label { Dock = DockStyle.Fill, ForeColor = Color.FromArgb(244, 247, 248), Font = new Font("Segoe UI", 14f), TextAlign = ContentAlignment.MiddleCenter, Text = "Wird geladen …" };
@@ -431,7 +433,7 @@ namespace WandKiosk {
         w.ZoomFactor = talk ? 1.1 : 1.25;
         sound.Click += (s, e) => { c.IsMuted = !c.IsMuted; sound.Text = c.IsMuted ? "\uE74F" : "\uE767"; sound.AccessibleName = c.IsMuted ? "Ton an" : "Ton aus"; };
         // Mikrofon nur für Claude, und nur solange dieses Fenster offen ist
-        c.PermissionRequested += (s, e) => e.State = talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == Claude ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
+        c.PermissionRequested += (s, e) => e.State = talk && e.PermissionKind == CoreWebView2PermissionKind.Microphone && Origin(e.Uri) == home ? CoreWebView2PermissionState.Allow : CoreWebView2PermissionState.Deny;
         c.DownloadStarting += (s, e) => e.Cancel = true;
         // Ein Anmeldefenster braucht die Verbindung zur Seite, die es geöffnet hat. Im selben Fenster bliebe es weiß.
         c.NewWindowRequested += async (s, e) => {
@@ -451,26 +453,26 @@ namespace WandKiosk {
             p.ZoomFactor = 1.1;
             pc.PermissionRequested += (s2, e2) => e2.State = CoreWebView2PermissionState.Deny;
             pc.DownloadStarting += (s2, e2) => e2.Cancel = true;
-            pc.NavigationStarting += (s2, e2) => { if (Origin(e2.Uri) == Origin(cfg.Url) || !(IsWeb(e2.Uri) || e2.Uri.StartsWith("about:"))) e2.Cancel = true; else { lastActive = readAt = DateTime.Now; Config.Log("Claude, Anmeldefenster: " + Origin(e2.Uri)); } };
+            pc.NavigationStarting += (s2, e2) => { if (Origin(e2.Uri) == Origin(cfg.Url) || !(IsWeb(e2.Uri) || e2.Uri.StartsWith("about:"))) e2.Cancel = true; else { lastActive = readAt = DateTime.Now; Config.Log(source + ", Anmeldefenster: " + Origin(e2.Uri)); } };
             pc.WindowCloseRequested += (s2, e2) => UI(closePopup);
             e.NewWindow = pc;
           } catch (Exception x) { Config.Log("Anmeldefenster: " + x.Message); closePopup(); }
           finally { wait.Complete(); }
         };
-        if (again != null) again.Click += (s, e) => { closePopup(); c.Navigate(Claude + "/new"); };
+        if (again != null) again.Click += (s, e) => { closePopup(); c.Navigate(url); };
         // Nur Webseiten, und nie zurück in Home Assistant
         c.NavigationStarting += (s, e) => { if (!IsWeb(e.Uri) || Origin(e.Uri) == Origin(cfg.Url)) e.Cancel = true; };
         c.NavigationCompleted += (s, e) => { if (talk) TellPresent();
-          if (talk) Config.Log("Claude: " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
-          if (e.IsSuccess) info.Text = talk && Origin(c.Source) != Claude ? Origin(c.Source) : source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? "Claude ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
+          if (talk) Config.Log(source + ": " + Origin(c.Source) + (e.IsSuccess ? " geladen" : " Fehler " + e.WebErrorStatus));
+          if (e.IsSuccess) info.Text = talk && Origin(c.Source) != home ? Origin(c.Source) : source; else if (e.WebErrorStatus != CoreWebView2WebErrorStatus.OperationCanceled) info.Text = talk ? source + " ist gerade nicht erreichbar" : "Der Artikel lässt sich gerade nicht laden"; };
         c.ProcessFailed += (s, e) => UI(CloseArticle);
         // Nachrichten aus der Seite: Es liest noch jemand, oder Claude soll jetzt zuhören
         c.WebMessageReceived += async (s, e) => {
           lastActive = readAt = DateTime.Now;
-          if (!talk || Origin(c.Source) != Claude) return;
+          if (!talk || Origin(c.Source) != home) return;
           var msg = e.TryGetWebMessageAsString() ?? "";
-          if ((msg.StartsWith("mikro ") || msg.StartsWith("stand ")) && msg.Length < 250) Config.Log("Claude, " + msg);
-          if (msg != "sprechen") return;
+          if ((msg.StartsWith("mikro ") || msg.StartsWith("stand ")) && msg.Length < 250) Config.Log(source + ", " + msg);
+          if (msg != "sprechen" || home != Claude) return;
           Config.Log("Claude: starte Aufnahme");
           // Ein echter Tastendruck auf das Symbol (es hat den Fokus): gilt für die Seite wie ein Antippen
           try {
