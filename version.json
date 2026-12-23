@@ -7,12 +7,12 @@
   "Neuer Knopf „Neu laden“ im Claude-Fenster"
  ],
  "ui": {
-  "version": "1.10.1",
-  "file": "ui-1.10.1.json",
-  "sha256": "9a28bf835c100091e24c647f87737c3dca1530f1c29315d13581daa0bad865cc",
+  "version": "1.10.2",
+  "file": "ui-1.10.2.json",
+  "sha256": "cf7972b55f0c1a0404e68fd27b2e4a10e52fa48e35995b45eafae1d77479bedc",
   "min": "1.10",
   "notes": [
-   "Claude als Wandansicht: ein Sprachsymbol, Antwort groß im Ambiframe-Look"
+   "Claude-Ansicht ohne Datum und Uhrzeit"
   ]
  }
 }

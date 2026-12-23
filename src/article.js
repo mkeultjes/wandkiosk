@@ -52,8 +52,6 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:WkOutfit,"Segoe UI",sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
 .cover{position:fixed;inset:0;z-index:2147483646;background:radial-gradient(ellipse 90% 70% at 50% 108%,rgb(31,70,86),rgb(12,32,43) 70%);color:#f4f7f8;display:flex;flex-direction:column;padding:28px 40px}
 .cover[hidden],.back[hidden]{display:none}
-.time{font-size:64px;font-weight:200;line-height:1;font-variant-numeric:tabular-nums}
-.date{font-size:19px;font-weight:300;opacity:.7;margin-top:6px}
 .talk{flex:1;min-height:0;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;width:100%;max-width:960px;margin:12px auto 40px}
 .q{font-size:20px;font-weight:300;color:#ffc247;margin-bottom:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:none}
 .a{font-size:34px;font-weight:300;line-height:1.35;white-space:pre-wrap;overflow-y:auto;min-height:0;touch-action:pan-y}
@@ -70,7 +68,6 @@
 .busy .orb{opacity:.6}
 .filled{justify-content:space-between}
 .filled .orb{width:108px;height:108px}.filled .orb i{zoom:.55}
-.filled .time{font-size:36px}.filled .date{display:none}
 .plain,.back{position:fixed;border:0;border-radius:24px;font-size:16px;padding:12px 20px;cursor:pointer;color:#f4f7f8;background:rgba(255,255,255,.1)}
 .plain{right:24px;bottom:22px}
 .back{left:50%;bottom:10px;transform:translateX(-50%);z-index:2147483646;background:#0c202b}
@@ -85,8 +82,7 @@
     const root = host.attachShadow({ mode: "open" });
     const sheet = new CSSStyleSheet(); sheet.replaceSync(CSS); root.adoptedStyleSheets = [sheet];
     try { const f = new FontFace("WkOutfit", Uint8Array.from(atob(FONT), (c) => c.charCodeAt(0)).buffer, { weight: "100 900" }); document.fonts.add(f); f.load(); } catch (e) { }
-    const cover = el("div", "cover", "", root), head = el("div", "", "", cover), time = el("div", "time", "", head), date = el("div", "date", "", head);
-    const talk = el("div", "talk", "", cover), q = el("div", "q", "", talk), a = el("div", "a", "", talk);
+    const cover = el("div", "cover", "", root), talk = el("div", "talk", "", cover), q = el("div", "q", "", talk), a = el("div", "a", "", talk);
     const foot = el("div", "foot", "", cover), orb = el("button", "orb", "", foot), say = el("div", "say", "Wird geladen …", foot);
     for (let n = 0; n < 5; n++) el("i", "", "", orb);
     orb.setAttribute("aria-label", "Sprechen");
@@ -104,9 +100,6 @@
     back.onclick = () => { normal = false; tick(); };
     a.addEventListener("touchstart", () => { scrolled = true; }, { passive: true });
     function tick() {
-      const now = new Date();
-      time.textContent = now.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" });
-      date.textContent = now.toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long" });
       const live = !!stopButton(), ready = !!(input() && (live || voiceButton()));
       if (ready) known = true;
       // Anmeldung, Hinweisfenster oder unbekannte Seite: nichts verdecken
