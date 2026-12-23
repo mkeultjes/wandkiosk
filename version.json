@@ -1,9 +1,10 @@
 {
- "version": "1.13",
- "file": "WandKiosk-1.13.exe",
- "sha256": "25b3b2d4f33274d49d1dcb9841fc13fef3177147fd321d64fdb294fd85ae43a9",
+ "version": "1.14",
+ "file": "WandKiosk-1.14.exe",
+ "sha256": "44aaa418a7124a96f7578303e5b10e9b9a8914a0c21ff040859a88c5327f3ac8",
  "notes": [
-  "Claude nimmt beim Öffnen wirklich auf, ohne Antippen"
+  "Claude nimmt beim Öffnen wirklich auf, ohne Antippen",
+  "Updates kommen innerhalb weniger Minuten an"
  ],
  "ui": {
   "version": "1.11.1",

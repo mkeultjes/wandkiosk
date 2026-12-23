@@ -39,8 +39,8 @@ Die Auswertung läuft nur auf dem Gerät, es wird nichts gespeichert. Ein
 Kamerabild ist nur mit dem Passwort über Home Assistant abrufbar.
 
 AKTUALISIEREN (ab 1.3 automatisch)
-Ab 1.11 sucht WandKiosk alle 15 Minuten nach Updates und installiert sie, sobald das Gerät
-3 Minuten nicht benutzt wird. Außerdem sucht WandKiosk zwischen 3 und 5 Uhr auf GitHub (mkeultjes/wandkiosk) nach einer
+Ab 1.14 sucht WandKiosk jede Minute nach Updates und installiert sie, sobald das Gerät
+1 Minute nicht benutzt wird. Außerdem sucht WandKiosk zwischen 3 und 5 Uhr auf GitHub (mkeultjes/wandkiosk) nach einer
 neuen Version und installiert sie. Dabei bleibt das letzte Bild stehen (ab 1.6). Startet sie nicht richtig, kommt die alte
 zurück. Sofort: Zahnrad > "Nach Updates suchen". Abschalten: Haken entfernen.
 Von Hand: "Zu Windows", WandKiosk.exe ersetzen, neu starten.
