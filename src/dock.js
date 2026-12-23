@@ -57,6 +57,7 @@
     if (sheet && sheet.parentNode !== stage) stage.appendChild(sheet);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot) for (const t of p.shadowRoot.querySelectorAll("af-todo")) plus(t);
     for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot && p.page && p.page.id === "h_woche") calendar(p);
+    for (const p of root.querySelectorAll("af-page")) if (p.shadowRoot && p.page && p.page.id === "h_haus") home(p);
     if (sheet && idle() > HOLD) close();
     if (modal && modal.parentNode !== stage) stage.appendChild(modal);
     if (modal && idle() > HOLD && upd.state !== "loading") shut();
@@ -421,6 +422,110 @@
 .wk-cal .card{display:flex;flex-direction:column;gap:16px;width:720px;max-height:86%;box-sizing:border-box;padding:24px 30px 30px;border-radius:28px;background:#12303e}
 .wk-cal .top{display:flex;justify-content:space-between;align-items:center}
 .wk-cal .x{width:60px;height:60px;border-radius:14px;font-size:36px;color:#a9bbc4}
+`;
+
+  // ── Zuhause: zeigt die Seite „Haus“ im selben Stil wie den Kalender ──
+  // Kacheln, Überschriften und Aktionen kommen aus der Seite selbst; was dort geändert wird, erscheint auch hier.
+  const texts = new Map(); // Vorlage → Ergebnis; je Vorlage nur ein Abo
+  function text(t) {
+    if (!/\{[{%#]/.test(t)) return t;
+    if (!texts.has(t)) {
+      const c = { value: "…" }; texts.set(t, c);
+      d.hass.connection.subscribeMessage((m) => { if (m.result !== undefined) c.value = String(m.result); }, { type: "ambiframe/template/subscribe", template: t }).catch(() => texts.delete(t));
+    }
+    return texts.get(t).value;
+  }
+  function home(host) {
+    const sr = host.shadowRoot, old = sr.querySelector(".wk-home");
+    if (old) { old.update(); return; }
+    const all = host.page.widgets || [];
+    // Nur wenn die Seite aus Texten und Uhr besteht, sonst würde etwas verdeckt
+    if (all.some((w) => w.type !== "text" && w.type !== "clock")) return;
+    const spots = new Set(), tiles = all.filter((w) => {
+      const a = w.tap_action, k = w.x + "/" + w.y;
+      if (w.type !== "text" || !a || !["toggle", "perform"].includes(a.action) || spots.has(k)) return false;
+      return spots.add(k);
+    });
+    if (!tiles.length) return;
+    const heads = all.filter((w) => w.type === "text" && !w.tap_action && w.h <= 0.5);
+    const groups = heads.map((h) => ({ h, tiles: tiles.filter((t) => { const c = t.x + t.w / 2; return c >= h.x && c < h.x + h.w && heads.filter((o) => o.y <= t.y && c >= o.x && c < o.x + o.w).sort((a, b) => b.y - a.y)[0] === h; }).sort((a, b) => a.x - b.x) })).filter((g) => g.tiles.length);
+    const rows = [...new Set(groups.map((g) => g.h.y))].sort((a, b) => a - b);
+    const box = el("div", "wk-cal wk-home"), style = el("style"); style.textContent = CAL + HOME;
+    const title = all.find((w) => w.type === "text" && !w.tap_action && w.h > 0.5);
+    let drawn = "", ask = null, note = "";
+    const on = (t) => { const a = t.tap_action, s = a.action === "toggle" && d.hass.states[a.entity]; return !!s && s.state === "on"; };
+    const gone = (t) => { const id = t.tap_action.entity; return !!id && (!d.hass.states[id] || d.hass.states[id].state === "unavailable"); };
+    async function run(t) {
+      const a = t.tap_action;
+      try {
+        if (a.action === "toggle") await d.hass.callService("homeassistant", "toggle", { entity_id: a.entity });
+        else { const [domain, service] = a.perform.split("."); await d.hass.callService(domain, service, { ...(a.data || {}), ...(a.entity ? { entity_id: a.entity } : {}) }); }
+        note = "";
+      } catch (e) { note = "Hat nicht geklappt: " + t.options.text.trim(); }
+      paint();
+    }
+    const btn = (cls, label, fn) => { const b = el("button", cls, label); b.addEventListener("click", (e) => { e.stopPropagation(); fn(b); }); return b; };
+    function paint() {
+      if (!d.hass) return;
+      const lit = tiles.filter(on).length, names = groups.map((g) => text(g.h.options.text));
+      const now = new Date(), time = now.getHours() + ":" + String(now.getMinutes()).padStart(2, "0");
+      const key = JSON.stringify([time, names, tiles.map((t) => [on(t), gone(t)]), ask && ask.id, note]);
+      if (key === drawn) return;
+      drawn = key; box.textContent = "";
+      const head = el("header"), name = el("div", "title");
+      name.append(el("h1", "", title ? text(title.options.text) : "Zuhause"), el("p", "", note || (lit ? lit + (lit === 1 ? " Licht ist an" : " Lichter sind an") : "Alles aus")));
+      if (note) name.lastChild.className = "err";
+      head.append(name, el("div", "now", time)); box.appendChild(head);
+      const grid = el("div", "rooms");
+      groups.forEach((g, i) => {
+        const card = el("section");
+        card.style.gridColumn = Math.round(g.h.x * 2) + 1 + " / span " + Math.round((Math.min(12, ...groups.filter((o) => o.h.y === g.h.y && o.h.x > g.h.x).map((o) => o.h.x)) - g.h.x) * 2);
+        card.style.gridRow = String(rows.indexOf(g.h.y) + 1);
+        const [label, ...rest] = names[i].split(": ");
+        const h = el("div", "gh"); h.appendChild(el("h2", "", label)); if (rest.length) h.appendChild(el("p", "", rest.join(": ")));
+        const line = el("div", "tiles");
+        for (const t of g.tiles) {
+          const b = btn("tile" + (on(t) ? " on" : "") + (gone(t) ? " gone" : ""), undefined, (b) => {
+            if (t.tap_action.confirm) { ask = t; paint(); return; }
+            b.classList.add("sent"); run(t);
+          });
+          if (t.options.icon) { const ic = el("ha-icon"); ic.icon = t.options.icon; ic.setAttribute("icon", t.options.icon); b.appendChild(ic); }
+          b.appendChild(el("span", "", t.options.text.trim()));
+          line.appendChild(b);
+        }
+        card.append(h, line); grid.appendChild(card);
+      });
+      box.appendChild(grid);
+      if (ask) {
+        const t = ask, veil = el("div", "veil"), card = el("div", "card"), line = el("div", "choice");
+        const shut = () => { ask = null; paint(); };
+        veil.addEventListener("click", (e) => { e.stopPropagation(); shut(); });
+        card.addEventListener("click", (e) => e.stopPropagation());
+        line.append(btn("", "Abbrechen", shut), btn("yes", "Ja", () => { ask = null; run(t); }));
+        card.append(el("h2", "", t.tap_action.confirm), line); veil.appendChild(card); box.appendChild(veil);
+      }
+    }
+    box.update = () => { if (ask && idle() > HOLD) ask = null; paint(); };
+    box.addEventListener("click", (e) => e.stopPropagation());
+    sr.append(style, box); paint();
+  }
+
+  const HOME = `
+.wk-home{padding-bottom:14px}.wk-home .now{margin-left:auto;font:500 48px var(--af-display)}
+.wk-home .rooms{flex:1;min-height:0;display:grid;grid-template-columns:repeat(24,1fr);grid-auto-rows:1fr;column-gap:8px;row-gap:14px;margin-top:12px}
+.wk-home section{display:flex;flex-direction:column;gap:12px;min-width:0;min-height:0;padding:18px;border-radius:20px;background:rgba(255,255,255,.055)}
+.wk-home .gh{display:flex;align-items:baseline;gap:14px;white-space:nowrap;overflow:hidden}
+.wk-home .gh p{color:#a9bbc4;font-weight:400;overflow:hidden;text-overflow:ellipsis}
+.wk-home .tiles{flex:1;min-height:0;display:flex;gap:8px}
+.wk-home .tile{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;padding:8px;border-radius:14px;background:rgba(255,255,255,.08);--mdc-icon-size:44px}
+.wk-home .tile span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wk-home .tile.on{background:#ffc247;color:#1c1604;font-weight:500}
+.wk-home .tile.sent{animation:wk-sent .6s}
+.wk-home .tile.gone{opacity:.4}
+@keyframes wk-sent{0%,60%{box-shadow:inset 0 0 0 3px #ffc247}100%{box-shadow:inset 0 0 0 3px transparent}}
+.wk-home .choice{display:flex;justify-content:flex-end;gap:12px}
+.wk-home .choice button{height:64px;padding:0 34px;border-radius:16px;background:rgba(255,255,255,.1)}
+.wk-home .choice .yes{background:#ffc247;color:#1c1604;font-weight:500}
 `;
 
   // ── Tastatur ──
